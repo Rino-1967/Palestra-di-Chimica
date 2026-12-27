@@ -1,6 +1,6 @@
 // Network first, cache as fallback: updates reach students when online, the page still opens offline.
-const CACHE = "chimica-v8";
-const FILES = ["./", "index.html", "lewis.html", "nomenclatura.html", "nomenclatura-organica.html", "reazioni.html", "meccanismi.html", "stechiometria.html", "tamponi.html", "titolazioni.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const CACHE = "chimica-v9";
+const FILES = ["./", "index.html", "lewis.html", "nomenclatura.html", "nomenclatura-organica.html", "reazioni.html", "meccanismi.html", "metaboliti.html", "stechiometria.html", "tamponi.html", "titolazioni.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
