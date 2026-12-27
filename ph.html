@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acidi, basi e pH</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+.lab{margin-bottom:6px}.rad{display:flex !important;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer}.q .rad input{width:auto}.ex{display:flex;align-items:center;gap:6px;overflow-x:auto}.fr{display:inline-flex;flex-direction:column;text-align:center}.fr>span:first-child{border-bottom:1px solid var(--fg);padding:0 6px}.fr>span+span{padding:0 6px}sub.sp{font-size:.78em}.sp sub{font-size:.8em}#help{font-size:.85rem;opacity:.75;margin:0 0 10px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a>
+<h1>Acidi, basi e pH</h1>
+<div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<p id="help">Numeri molto piccoli o grandi: scrivi per esempio 1,8e-5 oppure 1,8x10^-5.</p>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const SUBD="₀₁₂₃₄₅₆₇₈₉", SUPD="⁰¹²³⁴⁵⁶⁷⁸⁹";
+const supn=n=>(n<0?"⁻":"")+[...String(Math.abs(n))].map(c=>SUPD[+c]).join("");
+// three significant figures, scientific notation outside 0.01–9999
+function s3(x){if(x===0)return"0";const a=Math.abs(x);
+  if(a>=0.01&&a<9999.5){return (a>=999.5?String(Math.round(x)):x.toPrecision(3)).replace(".",",")}
+  const [m,e]=x.toExponential(2).split("e");return m.replace(".",",")+"·10"+supn(+e)}
+const r3=x=>Number(x.toPrecision(3));
+function parseNum(s){s=s.trim().replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-");
+  s=s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>"^"+[...m].map(c=>c==="⁻"?"-":SUPD.indexOf(c)).join(""));
+  const m=s.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:(?:[eE]|[x×*·.]10\^?)([+-]?\d+))?$/);
+  if(m)return Number(m[1])*Math.pow(10,m[2]?+m[2]:0);
+  const p=s.match(/^10\^([+-]?\d+)$/);return p?Math.pow(10,+p[1]):NaN}
+const num=(label,v,hint,traps)=>({label:label+" (tre cifre significative)",val:v,tol:Math.abs(v)*0.011,hint,traps:traps||[]});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const KW=1e-14;
+const d3=s3, f2=x=>x.toFixed(2).replace(".",","), f3=x=>x.toFixed(3).replace(".",",");
+const lg=Math.log10;
+// exact pH from the charge balance, solved by bisection
+function pH(o){const cat=o.cat||0,an=o.an||0,A=o.A||[],B=o.B||[];
+  let lo=-2,hi=16;for(let i=0;i<100;i++){const m=(lo+hi)/2,h=10**-m;
+    let q=h+cat-KW/h-an;A.forEach(([c,K])=>q-=c*K/(K+h));B.forEach(([c,K])=>q+=c*h/(h+KW/K));
+    if(q>0)lo=m;else hi=m}return (lo+hi)/2}
+const ph=(label,v,hint,traps)=>({label:label+" (due decimali)",val:v,tol:0.05,abs:true,hint,traps:(traps||[]).filter(t=>isFinite(t[0])&&Math.abs(t[0]-v)>0.08)});
+const cn=(label,v,hint,traps)=>num(label,v,hint,(traps||[]).filter(t=>Math.abs(t[0]-v)>0.03*Math.abs(v)));
+const Ka="K<sub>a</sub>",Kb="K<sub>b</sub>",Kw="K<sub>w</sub>";
+const at25="<br>T = 25 °C, "+Kw+" = 1,00·10⁻¹⁴.";
+// ---------- 1. Brønsted pairs ----------
+// [acid, conjugate base]
+const PAIRS=[["HCl","Cl⁻"],["HNO₃","NO₃⁻"],["H₂SO₄","HSO₄⁻"],["HSO₄⁻","SO₄²⁻"],["H₃PO₄","H₂PO₄⁻"],["H₂PO₄⁻","HPO₄²⁻"],["HPO₄²⁻","PO₄³⁻"],["H₂CO₃","HCO₃⁻"],["HCO₃⁻","CO₃²⁻"],["CH₃COOH","CH₃COO⁻"],["NH₄⁺","NH₃"],["H₃O⁺","H₂O"],["H₂O","OH⁻"],["H₂S","HS⁻"],["HS⁻","S²⁻"],["HF","F⁻"],["HCN","CN⁻"],["CH₃NH₃⁺","CH₃NH₂"],["HClO","ClO⁻"],["HNO₂","NO₂⁻"]];
+const rot=(arr,i)=>arr.slice(i%arr.length).concat(arr.slice(0,i%arr.length));
+const uniq=a=>[...new Set(a)];
+// wrong answers: one proton too many or too few, plus unrelated species
+const pick=(right,cands,i)=>{const w=uniq(cands).filter(x=>x!==right).slice(0,3);const o=w.slice();o.splice(i%4,0,right);return o};
+const H1="Acido e base coniugati differiscono per un solo H⁺ (cambia anche la carica di un'unità).";
+const L1=[];
+PAIRS.forEach(([a,b],i)=>{const prevA=PAIRS.find(p=>p[1]===a),nextB=PAIRS.find(p=>p[0]===b);
+  const others=rot(PAIRS,i+5);
+  if(i%2===0)L1.push({text:"Secondo Brønsted-Lowry, considera la specie <b>"+a+"</b> che si comporta da acido.",qs:[
+    sel("Qual è la sua base coniugata?",pick(b,[nextB&&nextB[1],prevA&&prevA[0],others[0][1],others[1][1],others[2][1]].filter(x=>x&&x!==a),i),b,H1)]});
+  else L1.push({text:"Secondo Brønsted-Lowry, considera la specie <b>"+b+"</b> che si comporta da base.",qs:[
+    sel("Qual è il suo acido coniugato?",pick(a,[prevA&&prevA[0],nextB&&nextB[1],others[0][0],others[1][0],others[2][0]].filter(x=>x&&x!==b),i),a,H1)]})});
+const ROLE=["Solo da acido","Solo da base","Da acido e da base (anfotero)"];
+[["HCO₃⁻",2],["H₂PO₄⁻",2],["HPO₄²⁻",2],["H₂O",2],["HS⁻",2],["NH₄⁺",0],["CO₃²⁻",1],["PO₄³⁻",1],["CH₃COO⁻",1],["H₃O⁺",0],["H₃PO₄",0]].forEach(([s,k])=>{
+  L1.push({text:"Secondo Brønsted-Lowry, la specie <b>"+s+"</b> come può comportarsi in acqua?",qs:[sel("Comportamento",ROLE,ROLE[k],"Può cedere un H⁺? Può acquistarne uno? Se può fare entrambe le cose è anfotero.")]})});
+// ---------- Lewis acids and bases ----------
+const LW=[];
+const AB_=["Acido di Lewis","Base di Lewis"];
+const HA_="Un acido di Lewis accetta una coppia di elettroni (ha un orbitale vuoto disponibile).",HB_="Una base di Lewis dona una coppia di elettroni (ha almeno un doppietto libero).";
+[["BF₃",0],["NH₃",1],["H⁺",0],["OH⁻",1],["Fe³⁺",0],["F⁻",1],["AlCl₃",0],["H₂O",1],["Cu²⁺",0],["CN⁻",1],["Al³⁺",0],["CH₃NH₂",1],["Zn²⁺",0],["Cl⁻",1],["Ag⁺",0],["O²⁻",1]].forEach(([s,k])=>{
+  LW.push({text:"Considera la specie <b>"+s+"</b>.",qs:[sel("Come si comporta tipicamente?",AB_,AB_[k],k?HB_:HA_)]})});
+// [reaction, acid, base]
+[["BF₃ + NH₃ → F₃B–NH₃","BF₃","NH₃"],["Cu²⁺ + 4 NH₃ → [Cu(NH₃)₄]²⁺","Cu²⁺","NH₃"],["H⁺ + H₂O → H₃O⁺","H⁺","H₂O"],["AlCl₃ + Cl⁻ → [AlCl₄]⁻","AlCl₃","Cl⁻"],["Ag⁺ + 2 NH₃ → [Ag(NH₃)₂]⁺","Ag⁺","NH₃"],["CO₂ + OH⁻ → HCO₃⁻","CO₂","OH⁻"],["Fe³⁺ + SCN⁻ → [Fe(SCN)]²⁺","Fe³⁺","SCN⁻"],["CaO + CO₂ → CaCO₃","CO₂","CaO (ione O²⁻)"],["Al(OH)₃ + OH⁻ → [Al(OH)₄]⁻","Al(OH)₃","OH⁻"],["BF₃ + F⁻ → [BF₄]⁻","BF₃","F⁻"],["Zn²⁺ + 4 CN⁻ → [Zn(CN)₄]²⁻","Zn²⁺","CN⁻"],["B(OH)₃ + OH⁻ → [B(OH)₄]⁻","B(OH)₃","OH⁻"],["Ni + 4 CO → [Ni(CO)₄]","Ni","CO"],["SiF₄ + 2 F⁻ → [SiF₆]²⁻","SiF₄","F⁻"],["Fe²⁺ + 6 H₂O → [Fe(H₂O)₆]²⁺","Fe²⁺","H₂O"],["SO₃ + O²⁻ → SO₄²⁻","SO₃","O²⁻"],["H⁺ + NH₃ → NH₄⁺","H⁺","NH₃"],["Co³⁺ + 6 NH₃ → [Co(NH₃)₆]³⁺","Co³⁺","NH₃"]].forEach(([r,a,b],i)=>{
+  const o=i%2?[b,a]:[a,b];
+  LW.push({text:"Nella reazione <b>"+r+"</b>",qs:[sel("Qual è l'acido di Lewis?",o,a,HA_),sel("Quale specie dona la coppia di elettroni?",o,b,HB_)]})});
+// ---------- 2. pH, pOH, concentrations ----------
+const L2=[];
+const NAT=["Acida","Basica","Neutra"];
+const nat=p=>p<6.99?"Acida":p>7.01?"Basica":"Neutra";
+[2.00e-3,4.50e-5,1.00e-7,3.20e-9,7.90e-2,2.50e-11,6.30e-6,1.60e-4].forEach(h=>{const p=-lg(h);
+  L2.push({text:"In una soluzione acquosa [H⁺] = "+d3(h)+" mol/L."+at25,qs:[ph("pH",p,"pH = −log[H⁺].",[[14-p,"Questo è il pOH."]]),sel("La soluzione è",NAT,nat(p),"A 25 °C: pH < 7 acida, pH > 7 basica.")]})});
+[5.00e-3,2.00e-6,4.00e-2,8.50e-10,3.50e-1,1.20e-8,7.20e-5].forEach(oh=>{const p=14+lg(oh);
+  L2.push({text:"In una soluzione acquosa [OH⁻] = "+d3(oh)+" mol/L."+at25,qs:[ph("pOH",14-p,"pOH = −log[OH⁻]."),ph("pH",p,"pH = 14 − pOH.",[[14-p,"Questo è il pOH."]])]})});
+[3.450,5.600,8.300,11.200,1.750,6.150,9.850,4.270].forEach(p=>{
+  L2.push({text:"Una soluzione ha pH = "+f3(p)+"."+at25,qs:[cn("[H⁺] (mol/L)",10**-p,"[H⁺] = 10<sup>−pH</sup>.",[[10**-(14-p),"Questa è [OH⁻]."]]),cn("[OH⁻] (mol/L)",10**(p-14),"[OH⁻] = "+Kw+"/[H⁺].",[[10**-p,"Questa è [H⁺]."]])]})});
+[["un suolo ha pH 5,500 e un altro pH 7,500",5.5,7.5],["la pioggia ha pH 4,200 e un'acqua di falda pH 7,200",4.2,7.2],["un succo ha pH 2,400 e un latte pH 6,700",2.4,6.7],["un digestato ha pH 8,300 e un'acqua irrigua pH 7,100",7.1,8.3],["due soluzioni hanno pH 3,000 e pH 4,000",3,4]].forEach(([t,a,b])=>{
+  L2.push({text:"Si sa che "+t+".",qs:[cn("Quante volte [H⁺] è maggiore nella soluzione più acida?",10**(b-a),"Il pH è logaritmico: il rapporto è 10<sup>ΔpH</sup>.",[[b-a,"Questa è la differenza di pH, non il rapporto tra le concentrazioni."]])]})});
+[["pura a 50 °C",5.48e-14],["pura a 37 °C",2.40e-14],["pura a 10 °C",2.93e-15]].forEach(([t,k])=>{const p=-lg(Math.sqrt(k));
+  L2.push({text:"Considera acqua "+t+", dove "+Kw+" = "+d3(k)+".",qs:[ph("pH",p,"In acqua pura [H⁺] = [OH⁻] = √"+Kw+".",[[7,"Il pH neutro vale 7 solo a 25 °C."]]),sel("L'acqua è",NAT,"Neutra","Neutra significa [H⁺] = [OH⁻], qualunque sia il pH.")]})});
+// ---------- 3. strong acids and bases ----------
+const L3=[];
+const SA=[["HCl",0.0250,1],["HNO₃",3.00e-3,1],["HClO₄",0.150,1],["HBr",4.00e-4,1],["HI",0.0600,1],["HCl",1.50e-5,1]];
+SA.forEach(([f,c])=>{const p=pH({an:c});L3.push({text:"Soluzione di "+f+" "+d3(c)+" M."+at25,qs:[ph("pH",p,"Acido forte: [H⁺] = C.",[[14-p,"Hai calcolato il pOH."]])]})});
+[["NaOH",0.0200,1],["KOH",5.00e-4,1],["Ca(OH)₂",0.0100,2],["Ba(OH)₂",2.50e-3,2],["NaOH",0.300,1],["Sr(OH)₂",4.00e-3,2],["LiOH",7.50e-2,1]].forEach(([f,c,n])=>{const p=pH({cat:n*c});
+  L3.push({text:"Soluzione di "+f+" "+d3(c)+" M, completamente dissociata."+at25,qs:[ph("pH",p,"[OH⁻] = "+(n>1?"2C":"C")+", poi pH = 14 − pOH.",[[14-p,"Questo è il pOH."],[14+lg(c),"Ogni unità di "+f+" libera "+n+" OH⁻."]])]})});
+[["HCl",2.00e-8],["HNO₃",1.00e-7],["HCl",5.00e-8]].forEach(([f,c])=>{const p=pH({an:c});L3.push({text:"Soluzione molto diluita di "+f+" "+d3(c)+" M."+at25,qs:[ph("pH",p,"Qui non puoi trascurare gli H⁺ dell'acqua: [H⁺] = C + [OH⁻]. Un acido non può dare pH basico.",[[-lg(c),"Hai trascurato l'autoprotolisi dell'acqua."]])]})});
+[["NaOH",3.00e-8],["KOH",1.00e-7]].forEach(([f,c])=>{const p=pH({cat:c});L3.push({text:"Soluzione molto diluita di "+f+" "+d3(c)+" M."+at25,qs:[ph("pH",p,"Qui non puoi trascurare gli OH⁻ dell'acqua.",[[14+lg(c),"Hai trascurato l'autoprotolisi dell'acqua."]])]})});
+[[25.0,0.100,"HCl",100],[10.0,0.500,"HNO₃",500],[5.00,1.00,"HCl",250]].forEach(([V,c,f,V2])=>{const c2=c*V/V2,p=pH({an:c2});L3.push({text:d3(V)+" mL di "+f+" "+d3(c)+" M sono diluiti a "+d3(V2)+" mL."+at25,qs:[ph("pH",p,"Calcola prima la concentrazione dopo la diluizione.",[[-lg(c),"Non hai considerato la diluizione."]])]})});
+[[50.0,0.100,40.0,0.100],[25.0,0.200,30.0,0.100],[20.0,0.100,30.0,0.100],[40.0,0.150,60.0,0.100],[35.0,0.100,20.0,0.250],[100,0.0200,50.0,0.0300]].forEach(([Va,ca,Vb,cb])=>{const V=Va+Vb,a=Va*ca/V,b=Vb*cb/V,p=pH({an:a,cat:b});
+  L3.push({text:"Si mescolano "+d3(Va)+" mL di HCl "+d3(ca)+" M e "+d3(Vb)+" mL di NaOH "+d3(cb)+" M."+at25,qs:[ph("pH",p,"Calcola le moli di H⁺ e OH⁻, sottrai e dividi per il volume totale.")]})});
+[[2.500],[3.000],[11.700],[12.300]].forEach(([p])=>{const acid=p<7,c=acid?10**-p:10**(p-14),f=acid?"HCl":"NaOH";L3.push({text:"Vuoi una soluzione di "+f+" con pH = "+f3(p)+"."+at25,qs:[cn("Concentrazione di "+f+" (mol/L)",c,acid?"C = [H⁺] = 10<sup>−pH</sup>.":"C = [OH⁻] = 10<sup>pH−14</sup>.")]})});
+// ---------- 4. weak acids ----------
+const WA={ac:["acido acetico","CH₃COOH",1.80e-5],fo:["acido formico","HCOOH",1.80e-4],hf:["acido fluoridrico","HF",6.80e-4],no2:["acido nitroso","HNO₂",4.50e-4],clo:["acido ipocloroso","HClO",3.00e-8],cn:["acido cianidrico","HCN",6.20e-10],bz:["acido benzoico","C₆H₅COOH",6.30e-5],la:["acido lattico","CH₃CHOHCOOH",1.40e-4],fe:["fenolo","C₆H₅OH",1.30e-10],cl:["acido cloroacetico","ClCH₂COOH",1.40e-3]};
+const approxHint=(c,K)=>"Prova con [H⁺] ≈ √(K·C), poi controlla che la dissociazione sia sotto il 5%: se non lo è, risolvi l'equazione di secondo grado.";
+const weakQs=(c,K,base)=>{const e=pH(base?{B:[[c,K]]}:{A:[[c,K]]}),x=10**-(base?14-e:e),ap=base?14+lg(Math.sqrt(K*c)):-lg(Math.sqrt(K*c));
+  const tr=[[base?14+lg(c):-lg(c),(base?"Hai trattato una base debole come forte.":"Hai trattato un acido debole come forte.")]];
+  if(base)tr.push([14-e,"Questo è il pOH."]);
+  if(Math.abs(ap-e)>0.05)tr.push([ap,"Qui l'approssimazione √(K·C) non è valida: risolvi l'equazione di secondo grado."]);
+  return {e,x,ap,tr}};
+const L4=[];
+[["ac",0.100],["ac",0.0100],["fo",0.200],["clo",0.150],["cn",0.100],["bz",0.0500],["la",0.250],["hf",0.500],["no2",0.300],["fe",0.100],["ac",0.500],["hf",0.0100],["cl",0.0500],["no2",0.0100],["cl",0.0100],["fo",2.00e-3]].forEach(([k,c],i)=>{const [name,f,K]=WA[k],w=weakQs(c,K,false);
+  const qs=[ph("pH",w.e,approxHint(c,K),w.tr)];if(i%2===0)qs.push(cn("Grado di dissociazione (%)",w.x/c*100,"α = [H⁺]/C × 100.",[[w.x/c,"Hai dato la frazione: in percentuale va moltiplicata per 100."]]));
+  L4.push({text:"Soluzione di "+name+" ("+f+") "+d3(c)+" M, "+Ka+" = "+d3(K)+"."+at25,qs})});
+[[0.100,2.875],[0.250,2.200],[0.0500,3.650],[0.200,4.950],[0.150,2.400],[0.0200,3.100],[0.500,2.040],[0.100,5.100]].forEach(([c,p])=>{const h=10**-p,K=h*h/(c-h);
+  L4.push({text:"Una soluzione "+d3(c)+" M di un acido debole monoprotico ha pH = "+f3(p)+"."+at25,qs:[cn(Ka+" dell'acido",K,"[H⁺] = [A⁻] = 10<sup>−pH</sup>; [HA] = C − [H⁺]. "+Ka+" = [H⁺][A⁻]/[HA].")]})});
+[["ac",3.000],["fo",2.600],["bz",3.000],["clo",4.500],["hf",2.200],["la",2.800]].forEach(([k,p])=>{const [name,f,K]=WA[k],h=10**-p,c=h+h*h/K;
+  L4.push({text:"Vuoi una soluzione di "+name+" ("+f+", "+Ka+" = "+d3(K)+") con pH = "+f3(p)+"."+at25,qs:[cn("Concentrazione analitica (mol/L)",c,"[HA] = [H⁺]²/"+Ka+"; la concentrazione analitica è C = [HA] + [H⁺].")]})});
+// ---------- 5. weak bases ----------
+const WB={nh3:["ammoniaca","NH₃",1.80e-5],ma:["metilammina","CH₃NH₂",4.40e-4],tma:["trimetilammina","(CH₃)₃N",6.30e-5],ea:["etilammina","C₂H₅NH₂",5.60e-4],py:["piridina","C₅H₅N",1.70e-9],an:["anilina","C₆H₅NH₂",4.00e-10],ha:["idrossilammina","NH₂OH",1.10e-8]};
+const L5=[];
+[["nh3",0.100],["nh3",0.0150],["nh3",0.500],["ma",0.200],["ma",0.0100],["tma",0.150],["ea",0.0500],["py",0.100],["an",0.0200],["ha",0.250],["nh3",2.00e-3],["ea",0.400],["tma",0.0100],["py",0.500],["ma",2.00e-3],["ha",0.0400]].forEach(([k,c],i)=>{const [name,f,K]=WB[k],w=weakQs(c,K,true);
+  const qs=[ph("pH",w.e,"Calcola [OH⁻] come per un acido debole, usando "+Kb+"; poi pH = 14 − pOH.",w.tr)];if(i%2===0)qs.push(cn("[OH⁻] (mol/L)",w.x,"[OH⁻] ≈ √("+Kb+"·C), se l'approssimazione è valida."));
+  L5.push({text:"Soluzione di "+name+" ("+f+") "+d3(c)+" M, "+Kb+" = "+d3(K)+"."+at25,qs})});
+[[0.100,11.100],[0.200,11.950],[0.0500,9.400],[0.300,8.950],[0.0250,11.300],[0.150,10.650]].forEach(([c,p])=>{const o=10**(p-14),K=o*o/(c-o);
+  L5.push({text:"Una soluzione "+d3(c)+" M di una base debole ha pH = "+f3(p)+"."+at25,qs:[cn(Kb+" della base",K,"Passa dal pH al pOH, trova [OH⁻], poi "+Kb+" = [OH⁻]²/(C − [OH⁻]).")]})});
+Object.values(WA).slice(0,8).forEach(([name,f,K])=>{L5.push({text:"Per l'"+name+" ("+f+") è "+Ka+" = "+d3(K)+"."+at25,qs:[cn(Kb+" della base coniugata",KW/K,Ka+" · "+Kb+" = "+Kw+".",[[K,"Questa è la "+Ka+" dell'acido."],[1/K,"Manca "+Kw+": "+Kb+" = "+Kw+"/"+Ka+"."]])]})});
+// ---------- 6. salts ----------
+const L6=[];
+const why={s:"Nessuno dei due ioni reagisce con l'acqua: derivano da acido forte e base forte.",a:"Il catione è l'acido coniugato di una base debole.",b:"L'anione è la base coniugata di un acido debole."};
+[["NaCl","s"],["KNO₃","s"],["NaClO₄","s"],["KBr","s"],["CaCl₂","s"],["NH₄Cl","a"],["NH₄NO₃","a"],["CH₃NH₃Cl","a"],["CH₃COONa","b"],["KCN","b"],["NaF","b"],["Na₂CO₃","b"],["NaClO","b"],["K₃PO₄","b"]].forEach(([f,k])=>{
+  L6.push({text:"Si scioglie in acqua il sale <b>"+f+"</b>.",qs:[sel("La soluzione è",NAT,k==="s"?"Neutra":k==="a"?"Acida":"Basica",why[k])]})});
+[["CH₃COONa","ac",0.100],["CH₃COONa","ac",0.500],["HCOONa","fo",0.200],["NaF","hf",0.150],["NaCN","cn",0.100],["NaClO","clo",0.0500],["KNO₂","no2",0.300],["C₆H₅COONa","bz",0.0250],["C₆H₅ONa","fe",0.100],["KCN","cn",0.0100]].forEach(([f,k,c])=>{const [name,acid,K]=WA[k],p=pH({cat:c,A:[[c,K]]});
+  L6.push({text:"Soluzione di "+f+" "+d3(c)+" M. Per "+(name.startsWith("acido")?"l'":"il ")+name+" "+Ka+" = "+d3(K)+"."+at25,qs:[ph("pH",p,"L'anione è una base debole: "+Kb+" = "+Kw+"/"+Ka+".",[[14-p,"La soluzione deve essere basica."],[-lg(Math.sqrt(K*c)),"Hai calcolato il pH dell'acido, non del sale."]])]})});
+[["NH₄Cl","nh3",0.100],["NH₄NO₃","nh3",0.500],["NH₄Cl","nh3",0.0200],["CH₃NH₃Cl","ma",0.150],["C₅H₅NHCl","py",0.100],["C₆H₅NH₃Cl","an",0.0500],["NH₃OHCl","ha",0.200],["(CH₃)₃NHCl","tma",0.300]].forEach(([f,k,c])=>{const [name,base,K]=WB[k],p=pH({an:c,B:[[c,K]]});
+  L6.push({text:"Soluzione di "+f+" "+d3(c)+" M. Per la base coniugata, "+name+", "+Kb+" = "+d3(K)+"."+at25,qs:[ph("pH",p,"Il catione è un acido debole: "+Ka+" = "+Kw+"/"+Kb+".",[[14-p,"La soluzione deve essere acida."]])]})});
+[["CH₃COONH₄","ac","nh3"],["NH₄F","hf","nh3"],["NH₄CN","cn","nh3"],["HCOONH₄","fo","nh3"]].forEach(([f,a,b])=>{const Ka_=WA[a][2],Kb_=WB[b][2],c=0.100,p=pH({A:[[c,Ka_]],B:[[c,Kb_]]});
+  L6.push({text:"Soluzione di "+f+" "+d3(c)+" M. Per l'acido "+Ka+" = "+d3(Ka_)+"; per la base "+Kb+" = "+d3(Kb_)+"."+at25,qs:[sel("La soluzione è",NAT,nat(p),"Confronta "+Ka+" e "+Kb+": prevale il più forte."),ph("pH",p,"Per un sale di acido debole e base debole: pH ≈ 7 + ½(p"+Ka+" − p"+Kb+").")]})});
+[["AlCl₃","Al³⁺"],["FeCl₃","Fe³⁺"],["Cr(NO₃)₃","Cr³⁺"]].forEach(([f,m])=>{L6.push({text:"Si scioglie in acqua il sale <b>"+f+"</b>.",qs:[sel("La soluzione è",NAT,"Acida","Lo ione "+m+" è un acido di Lewis: lega l'acqua, che così cede più facilmente H⁺.")]})});
+const L=[["1. Lewis",LW],["2. Coppie coniugate",L1],["3. pH e pOH",L2],["4. Forti",L3],["5. Acidi deboli",L4],["6. Basi deboli",L5],["7. Sali",L6]].map(([name,ex])=>({name,ex}));
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;$("text").innerHTML=e.text;
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><div class="lab" id="l${k}">${q.label}</div>${q.radio?`<div role="radiogroup" aria-labelledby="l${k}">${q.opts.map((o,j)=>`<label class="rad"><input type="radio" name="q${k}" value="${j}"> <span class="ex"><span>${q.sym} =</span> ${o}</span></label>`).join("")}</div>`:q.opts?`<select id="q${k}" aria-labelledby="l${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" aria-labelledby="l${k}" inputmode="text" autocomplete="off" autocapitalize="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("");
+  $("help").hidden=!e.qs.some(q=>!q.opts)}
+function check(){L[cur].ex[n].qs.forEach((q,k)=>{const f=$("f"+k);let ok=false,msg;
+  if(q.radio){const c=document.querySelector(`input[name=q${k}]:checked`);ok=!!c&&q.opts[+c.value]===q.val;msg=!c?"Scegli un'espressione.":ok?"Corretto.":q.hint}
+  else if(q.opts){ok=$("q"+k).value===q.val;msg=ok?"Corretto.":q.hint}
+  else{const s=$("q"+k).value.trim(),v=parseNum(s);
+    if(!s||!isFinite(v))msg="Inserisci un numero (es. 0,125 oppure 1,8e-5).";
+    else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=(q.abs?0.03:Math.abs(t[0])*0.008));
+      msg=ok?"Corretto (valore calcolato: "+(q.abs?f2(q.val):s3(q.val))+").":tr?tr[1]:q.hint}}
+  f.innerHTML=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no")})}
+L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));$("go").onclick=check;load(0,0);
+}
+if(typeof module!=="undefined")module.exports={L,pH,parseNum,s3,f2};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>

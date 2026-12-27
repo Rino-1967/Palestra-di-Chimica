@@ -13,6 +13,7 @@ Browser-based exercises for general and organic chemistry students. The user int
 - `metaboliti.html`: primary and secondary metabolites of interest in agriculture, in six levels of 30 exercises each: sugars (rings in Haworth projection), amino acids, lipids and nucleotides, terpenes and hormones, phenols and alkaloids, roles in plant and soil. Structures were checked against ChEBI (CC BY 4.0, https://www.ebi.ac.uk/chebi/) or generated from systematic names.
 - `stechiometria.html`: stoichiometry, in six levels of 30 exercises each: moles, percent composition and fertiliser grades, mass calculations from equations, limiting reagent and yield, solutions, dilutions and mixing. Data and answers use at least three significant figures.
 - `equilibrio.html`: chemical equilibrium, in seven levels (245 exercises): equilibrium constant expressions, calculating K, reaction quotient, Kp and Kc, combining constants, equilibrium compositions, Le Chatelier's principle. Gases are treated with partial pressures in bar, solutes with molar concentrations. Some constants are approximate exercise values, not reference data.
+- `ph.html`: acids, bases and pH, in seven levels (226 exercises): Lewis acids and bases, conjugate pairs, pH and pOH, strong acids and bases, weak acids, weak bases, salts. pH is computed from the charge balance without approximations; answers are accepted within ±0.05 units.
 - `tamponi.html`: buffer solutions, in six levels of 30 exercises each: recognising buffers, pH, additions of strong acid or base, preparation, buffer capacity, polyprotic systems. Answers are accepted within ±0.05 pH units.
 - `titolazioni.html`: titrations, in six levels of 30 exercises each: concentration from the titrant volume, strong acids and bases, weak acids and bases, polyprotic systems, redox (cerimetry, permanganometry, iodometry), reading titration curves. Accepted errors: ±0.05 pH units, ±0.01 V.
 
@@ -31,7 +32,7 @@ Publish the files with GitHub Pages (or any HTTPS server). Students can add the 
 
 ## Editing the exercises
 
-Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`; stoichiometry exercises are built by the script in `stechiometria.html`, buffer exercises are built by the script in `tamponi.html`, titration exercises by the script in `titolazioni.html`, equilibrium exercises by the script in `equilibrio.html`. The organic pages are generated from lists of SMILES codes by scripts not included here.
+Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`; stoichiometry exercises are built by the script in `stechiometria.html`, buffer exercises are built by the script in `tamponi.html`, titration exercises by the script in `titolazioni.html`, equilibrium exercises by the script in `equilibrio.html`, pH exercises by the script in `ph.html`. The organic pages are generated from lists of SMILES codes by scripts not included here.
 
 ## Author and licence
 
