@@ -48,3 +48,4 @@ This DOI always resolves to the latest archived version.
 Prof. Pellegrino Conte, University of Palermo. Developed with the assistance of Claude (Anthropic). Copyright 2026 Pellegrino Conte.
 
 Released under the [PolyForm Noncommercial License 1.0.0](LICENSE): use, modification and redistribution are allowed for noncommercial purposes only. Commercial use requires written permission from the author.
+
