@@ -5,6 +5,7 @@ Browser-based exercises for general and organic chemistry students. The user int
 ## Contents
 
 - `index.html`: start page.
+- `atomo.html`: atoms and periodic properties, in seven levels (282 exercises): particles and isotopes, quantum numbers, electron configurations, ions and unpaired electrons, periodic table, atomic and ionic radii, ionization energy, electron affinity and electronegativity.
 - `lewis.html`: Lewis structures. Students pick elements from the periodic table, draw atoms, bonds, lone pairs and formal charges, and receive an automatic check, a VSEPR question and a 3D model.
 - `nomenclatura.html`: inorganic nomenclature, in six levels of 30 exercises each, from name to formula and back: binary compounds and hydrides, oxides, hydroxides and hydrohalic acids, oxoacids, salts, mixed. Includes a periodic table of common oxidation numbers.
 - `nomenclatura-organica.html`: organic nomenclature (IUPAC and common names in Italian), in six levels of 30 exercises each: five from structure to name, one from name to structure. Stereochemistry is limited to E/Z.
@@ -33,7 +34,7 @@ Publish the files with GitHub Pages (or any HTTPS server). Students can add the 
 
 ## Editing the exercises
 
-Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`; stoichiometry exercises are built by the script in `stechiometria.html`, buffer exercises are built by the script in `tamponi.html`, titration exercises by the script in `titolazioni.html`, equilibrium exercises by the script in `equilibrio.html`, pH exercises by the script in `ph.html`, solubility exercises by the script in `solubilita.html`. The organic pages are generated from lists of SMILES codes by scripts not included here.
+Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`; stoichiometry exercises are built by the script in `stechiometria.html`, buffer exercises are built by the script in `tamponi.html`, titration exercises by the script in `titolazioni.html`, equilibrium exercises by the script in `equilibrio.html`, pH exercises by the script in `ph.html`, solubility exercises by the script in `solubilita.html`, atom exercises by the script in `atomo.html`. The organic pages are generated from lists of SMILES codes by scripts not included here.
 
 ## How to cite
 
