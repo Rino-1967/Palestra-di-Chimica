@@ -7,12 +7,14 @@ Browser-based exercises for general chemistry students. The user interface is in
 - `index.html`: start page.
 - `lewis.html`: Lewis structures. Students pick elements from the periodic table, draw atoms, bonds, lone pairs and formal charges, and receive an automatic check, a VSEPR question and a 3D model.
 - `reazioni.html`: balancing reactions, in five levels: molecular (21), ionic (21), guided redox with half-reactions (27), free-writing redox (the same 27), spontaneous direction from standard reduction potentials (27).
+- `tamponi.html`: buffer solutions, in six levels of 30 exercises each: recognising buffers, pH, additions of strong acid or base, preparation, buffer capacity, polyprotic systems. Answers are accepted within ±0.05 pH units.
 
 ## Conventions and limitations
 
 - For species such as H2SO4, H3PO4 and H2SO3, both the expanded-octet and the charge-separated forms are accepted. For resonance hybrids, any one valid contributing structure is accepted.
 - Redox reactions are balanced with the half-reaction method, in acidic or basic solution.
 - Standard potentials refer to 25 °C, 1 M, 1 bar; they give the spontaneous direction, not the rate.
+- Buffer pH values are computed from the charge balance using concentrations, not activities.
 - No data are collected or stored.
 
 ## Use
@@ -21,7 +23,7 @@ Publish the files with GitHub Pages (or any HTTPS server). Students can add the 
 
 ## Editing the exercises
 
-Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`.
+Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`; buffer exercises are built by the script in `tamponi.html`.
 
 ## Author and licence
 
