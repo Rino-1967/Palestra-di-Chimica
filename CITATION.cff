@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it as below."
+message: "If you use this software, please cite it using the DOI https://doi.org/10.5281/zenodo.25689371"
 title: "Palestra di Chimica"
 abstract: "Interactive web exercises for general, inorganic and organic chemistry courses, in Italian: Lewis structures, inorganic nomenclature, reaction balancing, stoichiometry, chemical equilibrium, acids, bases and pH, buffers, titrations, solubility equilibria, organic nomenclature, reaction mechanisms and plant metabolites."
 type: software
