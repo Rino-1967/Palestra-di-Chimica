@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palestra di Chimica</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0}}
+body{margin:0 auto;max-width:560px;padding:20px 12px;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+h1{font-size:1.5rem;margin:0 0 16px}
+.c{display:block;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--acc);border-radius:12px;padding:18px;margin:0 0 12px;color:inherit;text-decoration:none}
+.c b{display:block;font-size:1.15rem;color:var(--acc);margin-bottom:4px}
+</style>
+</head>
+<body>
+<h1>Palestra di Chimica</h1>
+<a class="c" href="lewis.html"><b>Strutture di Lewis</b>Disegna le molecole, controlla e osserva il modello 3D.</a>
+<a class="c" href="reazioni.html"><b>Reazioni</b>Bilancia reazioni molecolari, ioniche e redox, e prevedi il verso spontaneo dai potenziali.</a>
+<footer style="font-size:.75rem;opacity:.7;margin-top:16px">© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Palestra di Chimica
+
+Browser-based exercises for general chemistry students. The user interface is in Italian.
+
+## Contents
+
+- `index.html`: start page.
+- `lewis.html`: Lewis structures. Students pick elements from the periodic table, draw atoms, bonds, lone pairs and formal charges, and receive an automatic check, a VSEPR question and a 3D model.
+- `reazioni.html`: balancing reactions, in five levels: molecular (21), ionic (21), guided redox with half-reactions (27), free-writing redox (the same 27), spontaneous direction from standard reduction potentials (27).
+
+## Conventions and limitations
+
+- For species such as H2SO4, H3PO4 and H2SO3, both the expanded-octet and the charge-separated forms are accepted. For resonance hybrids, any one valid contributing structure is accepted.
+- Redox reactions are balanced with the half-reaction method, in acidic or basic solution.
+- Standard potentials refer to 25 °C, 1 M, 1 bar; they give the spontaneous direction, not the rate.
+- No data are collected or stored.
+
+## Use
+
+Publish the files with GitHub Pages (or any HTTPS server). Students can add the start page to their home screen; after the first visit it also works offline. There are no dependencies and no build step.
+
+## Editing the exercises
+
+Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`.
+
+## Author and licence
+
+Prof. Pellegrino Conte, University of Palermo. Developed with the assistance of Claude (Anthropic). Copyright 2026 Pellegrino Conte.
+
+Released under the [PolyForm Noncommercial License 1.0.0](LICENSE): use, modification and redistribution are allowed for noncommercial purposes only. Commercial use requires written permission from the author.

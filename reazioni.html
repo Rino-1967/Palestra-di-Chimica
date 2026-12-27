@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palestra delle reazioni</title>
+<meta name="claude:search" content="Esercizi di chimica generale sul bilanciamento delle reazioni non redox, molecolari, ioniche e redox con le semireazioni, guidate o scritte liberamente, e previsione della reazione spontanea dai potenziali standard. Lo studente sceglie i coefficienti stechiometrici, preme Controlla e vede il conteggio di atomi e cariche nei due membri.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--bad:#a8321f}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--bad:#ff8b74}}
+body{margin:0 auto;max-width:560px;padding:12px;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+h1{font-size:1.15rem;margin:0 0 8px}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:42px;padding:6px 10px;box-sizing:border-box}
+button.on{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+select{width:100%}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#eq{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:14px 0;font-size:1.15rem}
+.sp{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.st{display:flex;gap:2px}.st button{min-width:40px;padding:0}
+.st input{width:52px;text-align:center;padding:0}
+#msg{padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
+h2{font-size:1rem;margin:14px 0 6px}
+.eq{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.pick{display:flex;align-items:center;gap:6px;margin:6px 0}.pick b{flex:1}
+.lab{font-size:.85rem;opacity:.7;margin-top:8px}
+.note{font-size:.9rem;opacity:.8}
+.now{font-size:1.1rem;text-align:center;margin:8px 0}
+.done,#gm:not(:empty){padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);margin:6px 0}
+.ok{border-color:var(--acc)!important}.no{border-color:var(--bad)!important}
+table{width:100%;border-collapse:collapse;margin-top:8px;text-align:center}
+td,th{border-bottom:1px solid var(--line);padding:5px}
+tr.bad td{color:var(--bad);font-weight:600}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:var(--acc)">← Palestra di Chimica</a>
+<h1>Palestra delle reazioni</h1>
+<div class="row"><button data-l="0">Livello 1 · molecolari</button><button data-l="1">Livello 2 · ioniche</button><button data-l="2">Livello 3 · redox guidate</button><button data-l="3">Livello 4 · redox esperto</button><button data-l="4">Livello 5 · potenziali</button></div>
+<select id="ex" aria-label="Scegli la reazione"></select>
+<div id="g" hidden></div>
+<div id="eq"></div>
+<div class="row" id="btns"><button id="check" class="on">Controlla</button><button id="clear">Azzera</button><button id="next">Prossima</button></div>
+<div id="msg" role="status"></div>
+<div id="tab"></div>
+<footer style="font-size:.75rem;opacity:.7;margin-top:16px">© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+/* Required Notice: Copyright 2026 Pellegrino Conte, University of Palermo | PolyForm Noncommercial 1.0.0 */
+/* [reagents, products, coefficients] */
+const L1=[
+["CaO H2O","Ca(OH)2",[1,1,1]],
+["CaCl2 Na2CO3","CaCO3 NaCl",[1,1,1,2]],
+["NaOH H2SO4","Na2SO4 H2O",[2,1,1,2]],
+["Ca(OH)2 HCl","CaCl2 H2O",[1,2,1,2]],
+["CaCO3 HCl","CaCl2 H2O CO2",[1,2,1,1,1]],
+["N2O5 H2O","HNO3",[1,1,2]],
+["P4O10 H2O","H3PO4",[1,6,4]],
+["NH3 H3PO4","(NH4)2HPO4",[2,1,1]],
+["FeCl3 Ca(OH)2","Fe(OH)3 CaCl2",[2,3,2,3]],
+["Al(OH)3 H2SO4","Al2(SO4)3 H2O",[2,3,1,6]],
+["Ca(OH)2 H3PO4","Ca3(PO4)2 H2O",[3,2,1,6]],
+["Al2(SO4)3 NaOH","Al(OH)3 Na2SO4",[1,6,2,3]],
+["Ca3(PO4)2 H2SO4","Ca(H2PO4)2 CaSO4",[1,2,1,2]],
+["Ca5(PO4)3OH HCl","CaCl2 H3PO4 H2O",[1,10,5,3,1]],
+["MgO HCl","MgCl2 H2O",[1,2,1,1]],
+["KOH H3PO4","K3PO4 H2O",[3,1,1,3]],
+["AgNO3 CaCl2","AgCl Ca(NO3)2",[2,1,2,1]],
+["NH4Cl Ca(OH)2","CaCl2 NH3 H2O",[2,1,1,2,2]],
+["Na2CO3 HCl","NaCl H2O CO2",[1,2,2,1,1]],
+["Fe2O3 H2SO4","Fe2(SO4)3 H2O",[1,3,1,3]],
+["BaCl2 Al2(SO4)3","BaSO4 AlCl3",[3,1,3,2]]
+];
+/* level 2: ionic equations, charge written after ^ */
+const L2=[
+["H^+ OH^-","H2O",[1,1,1]],
+["Fe^3+ OH^-","Fe(OH)3",[1,3,1]],
+["Ag^+ CrO4^2-","Ag2CrO4",[2,1,1]],
+["CO3^2- H^+","CO2 H2O",[1,2,1,1]],
+["Mg(OH)2 H^+","Mg^2+ H2O",[1,2,1,2]],
+["Al(OH)3 H^+","Al^3+ H2O",[1,3,1,3]],
+["Al^3+ SO4^2-","Al2(SO4)3",[2,3,1]],
+["Ca^2+ PO4^3-","Ca3(PO4)2",[3,2,1]],
+["PO4^3- H^+","H3PO4",[1,3,1]],
+["Cu^2+ NH3","Cu(NH3)4^2+",[1,4,1]],
+["CaCO3 H^+","Ca^2+ CO2 H2O",[1,2,1,1,1]],
+["CaCO3 CO2 H2O","Ca^2+ HCO3^-",[1,1,1,1,2]],
+["Ca^2+ HCO3^-","CaCO3 CO2 H2O",[1,2,1,1,1]],
+["Al^3+ H2O","Al(OH)3 H^+",[1,3,1,3]],
+["FePO4 OH^-","Fe(OH)3 PO4^3-",[1,3,1,1]],
+["Ca3(PO4)2 H^+","Ca^2+ H2PO4^-",[1,4,3,2]],
+["Ca3(PO4)2 CO3^2-","CaCO3 PO4^3-",[1,3,3,2]],
+["Fe^3+ CO3^2- H2O","Fe(OH)3 CO2",[2,3,3,2,3]],
+["Ca5(PO4)3OH H^+","Ca^2+ H2PO4^- H2O",[1,7,5,3,1]],
+["Ca^2+ HPO4^2- OH^-","Ca5(PO4)3OH H2O",[5,3,4,1,3]],
+["Ca^2+ H2PO4^- OH^-","Ca5(PO4)3OH H2O",[5,3,7,1,6]]
+];
+/* level 3: [oxidation from, to, reduction from, to, medium]; "" = the product is only water / OH- */
+const L3=[
+["Fe^2+","Fe^3+","O2","","a"],
+["Fe^2+","Fe^3+","MnO4^-","Mn^2+","a"],
+["Fe^2+","Fe^3+","Cr2O7^2-","Cr^3+","a"],
+["Fe^2+","Fe^3+","MnO2","Mn^2+","a"],
+["Fe^2+","Fe^3+","H2O2","","a"],
+["Sn^2+","Sn^4+","Cr2O7^2-","Cr^3+","a"],
+["Cu","Cu^2+","NO3^-","NO","a"],
+["Cu","Cu^2+","NO3^-","NO2","a"],
+["Zn","Zn^2+","NO3^-","NH4^+","a"],
+["I^-","I2","H2O2","","a"],
+["S2O3^2-","S4O6^2-","I2","I^-","a"],
+["C2O4^2-","CO2","MnO4^-","Mn^2+","a"],
+["H2S","S","NO3^-","NO","a"],
+["NH4^+","NO2^-","O2","","a"],
+["NO2^-","NO3^-","O2","","a"],
+["NH4^+","NO3^-","O2","","a"],
+["CH2O","CO2","NO3^-","N2","a"],
+["CH2O","CO2","MnO2","Mn^2+","a"],
+["CH2O","CO2","Fe(OH)3","Fe^2+","a"],
+["CH2O","CO2","SO4^2-","H2S","a"],
+["Fe(OH)2","Fe(OH)3","O2","","b"],
+["SO3^2-","SO4^2-","MnO4^-","MnO2","b"],
+["I^-","IO3^-","MnO4^-","MnO2","b"],
+["S^2-","S","MnO4^-","MnO2","b"],
+["CrO2^-","CrO4^2-","H2O2","","b"],
+["NH3","NO2^-","O2","","b"],
+["Al","AlO2^-","NO3^-","NH3","b"]
+];
+const X={"H2O":"H2O","H^+":"H^+","OH^-":"OH^-","e^-":"e^-"};
+const lcm=(a,b)=>a*b/gcd(a,b);
+/* half-reaction as {L:{species:coef},R:{...}} */
+function half(from,to,med){const L={},R={},put=(o,f,n)=>{if(n)o[f]=(o[f]||0)+n};
+let a=1,b=1;if(to){const A=count(from),B=count(to),e=Object.keys(A).find(e=>e!=="O"&&e!=="H")||"H",m=lcm(A[e],B[e]);a=m/A[e];b=m/B[e]}
+put(L,from,a);if(to)put(R,to,b);
+const n=(s,e)=>Object.entries(s).reduce((t,[f,c])=>t+(f==="e^-"?0:(count(f)[e]||0)*c),0);
+let w=n(L,"O")-n(R,"O");put(w>0?R:L,"H2O",Math.abs(w));
+let h=n(L,"H")-n(R,"H");put(h>0?R:L,"H^+",Math.abs(h));
+const q=s=>Object.entries(s).reduce((t,[f,c])=>t+charge(f)*c,0);
+const e=q(L)-q(R);put(e>0?L:R,"e^-",Math.abs(e));
+if(med==="b")for(const [S,O] of [[L,R],[R,L]]){const x=S["H^+"];if(x){delete S["H^+"];put(S,"H2O",x);put(O,"OH^-",x)}}
+cancel(L,R);return{L,R}}
+function cancel(L,R){for(const f in L)if(R[f]){const m=Math.min(L[f],R[f]);if(!(L[f]-=m))delete L[f];if(!(R[f]-=m))delete R[f]}}
+function solve(x){const ox=half(x[0],x[1],x[4]),red=half(x[2],x[3],x[4]),no=ox.R["e^-"],nr=red.L["e^-"],m=lcm(no,nr),mo=m/no,mr=m/nr,L={},R={};
+for(const [h,k] of [[ox,mo],[red,mr]])for(const [S,T] of [[h.L,L],[h.R,R]])for(const f in S)T[f]=(T[f]||0)+S[f]*k;
+cancel(L,R);const g=[...Object.values(L),...Object.values(R)].reduce(gcd);for(const S of [L,R])for(const f in S)S[f]/=g;
+return{ox,red,mo,mr,L,R}}
+/* level 5: couples [oxidized, reduced, E° in V], standard conditions */
+const E={Ag:["Ag^+","Ag",0.80],Cu:["Cu^2+","Cu",0.34],Zn:["Zn^2+","Zn",-0.76],Fe0:["Fe^2+","Fe",-0.44],H:["H^+","H2",0],Mg:["Mg^2+","Mg",-2.37],Al:["Al^3+","Al",-1.66],Ni:["Ni^2+","Ni",-0.25],
+Fe:["Fe^3+","Fe^2+",0.77],I:["I2","I^-",0.54],Br:["Br2","Br^-",1.07],Cl:["Cl2","Cl^-",1.36],Sn:["Sn^4+","Sn^2+",0.15],Mn:["MnO4^-","Mn^2+",1.51],Cr:["Cr2O7^2-","Cr^3+",1.33],O:["O2","H2O",1.23],MnO2:["MnO2","Mn^2+",1.23],N:["NO3^-","NO",0.96],P:["H2O2","H2O",1.78],S:["S","H2S",0.14]};
+const L5=["Cu Zn","Ag Cu","Cu Fe0","H Zn","H Mg","H Al","Ag Zn","Cu Al","Ni Mg","Fe Cu","Fe I","Br I","Cl Br","Cl Fe","Fe Sn","Mn Fe","Cr Fe","Mn Cl","O Fe","MnO2 Fe","N Cu","P I","Cr I","O Cu","N Ag","I S","Fe S"].map(s=>s.split(" "));
+/* first key = higher E° (it is reduced) */
+function redox5(p){const hi=E[p[0]],lo=E[p[1]],w=f=>f==="H2O"?"":f;return{hi,lo,sol:solve([lo[1],lo[0],hi[0],w(hi[1]),"a"]),reag:[hi[0],lo[1]],prod:[hi[1],lo[0]]}}
+const LV=[L1,L2,L3,L3,L5];
+function charge(f){const m=f.match(/\^(\d*)([+-])$/);return m?(+m[1]||1)*(m[2]==="+"?1:-1):0}
+const total=(list,c)=>list.reduce((s,f,i)=>s+charge(f)*c[i],0);
+function count(f){f=f.split("^")[0];const s=[{}],t=f.match(/[A-Z][a-z]?|\d+|\(|\)/g);for(let i=0;i<t.length;i++){const x=t[i];if(x==="(")s.push({});else{let g;if(x===")")g=s.pop();else g={[x]:1};const n=/^\d/.test(t[i+1]||"")?+t[++i]:1,top=s[s.length-1];for(const e in g)top[e]=(top[e]||0)+g[e]*n}}return s[0]}
+function side(list,c){const o={};list.forEach((f,i)=>{const a=count(f);for(const e in a)o[e]=(o[e]||0)+a[e]*c[i]});return o}
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const parts=r=>[r[0].split(" "),r[1].split(" ")];
+const sub=f=>{const [b,q]=f.split("^");return b.replace(/\d+/g,"<sub>$&</sub>")+(q?"<sup>"+q.replace("-","−")+"</sup>":"")};
+const uni=f=>{const [b,q]=f.split("^");return b.replace(/(?<=[A-Za-z)])\d+/g,d=>[...d].map(x=>"₀₁₂₃₄₅₆₇₈₉"[x]).join(""))+(q?[...q].map(x=>x==="+"?"⁺":x==="-"?"⁻":"⁰¹²³⁴⁵⁶⁷⁸⁹"[x]).join(""):"")};
+/* sub-steps: atoms (other than O, H), water, H+, electrons, then OH- in basic medium */
+function plan(x,st){const from=st===1?x[0]:x[2],to=st===1?x[1]:x[3],A=half(from,to,"a"),F=half(from,to,x[4]);
+const net=f=>(A.R[f]||0)-(A.L[f]||0),steps=[];if(to)steps.push("atoms");steps.push("H2O","H^+","e^-");
+const h=Math.abs(net("H^+"));if(x[4]==="b"&&h){steps.push("OH");const w=net("H2O"),hs=net("H^+")>0?1:-1;if(w&&(w>0?1:-1)!==hs)steps.push("simp")}
+return{from,to,A,F,net,steps,h}}
+/* equation as it stands after the sub-steps already done */
+function now(p,n){const done=p.steps.slice(0,n),L={[p.from]:done.includes("atoms")?p.A.L[p.from]:1},Rr={};if(p.to)Rr[p.to]=done.includes("atoms")?p.A.R[p.to]:1;
+const put=(o,f,v)=>{if(v)o[f]=(o[f]||0)+v};
+for(const f of ["H2O","H^+","e^-"])if(done.includes(f)){const v=p.net(f);put(v>0?Rr:L,f,Math.abs(v))}
+if(done.includes("OH")){const hs=L["H^+"]?L:Rr,o=hs===L?Rr:L,v=hs["H^+"];delete hs["H^+"];put(hs,"H2O",v);put(o,"OH^-",v)}
+if(done.includes("simp"))cancel(L,Rr);
+if(!Object.keys(Rr).length)Rr["?"]=1;return[L,Rr]}
+if(typeof document!=="undefined"){
+const $=i=>document.getElementById(i);let l=0,R=LV[0],k=0,c=[],tries=0;
+function level(n){l=n;R=LV[n];$("ex").length=0;$("g").hidden=n<2;["eq","tab","msg","btns"].forEach(i=>$(i).hidden=n>1);R.forEach((r,i)=>{if(n===4){const v=c=>uni(c[0])+"/"+uni(c[1]),a=E[r[0]],b=E[r[1]],q=i%2?[b,a]:[a,b];$("ex").add(new Option((i+1)+". "+v(q[0])+" e "+v(q[1]),i));return}if(n>1){$("ex").add(new Option((i+1)+". "+uni(r[0])+" + "+uni(r[2])+(r[4]==="a"?" (acido)":" (basico)"),i));return}const [a,b]=parts(r);$("ex").add(new Option((i+1)+". "+a.map(uni).join(" + ")+" → "+b.map(uni).join(" + "),i))});document.querySelectorAll("[data-l]").forEach(x=>x.className=+x.dataset.l===n?"on":"")}
+function say(t,cls){$("msg").innerHTML=t;$("msg").className=cls||""}
+function load(i,keep){k=i;$("ex").value=i;tries=0;if(l>1){G=keep&&keep.v?keep:{st:0,v:{}};draw("");return}const [a,b]=parts(R[i]),all=[...a,...b];c=keep&&keep.length===all.length?keep:all.map(()=>1);
+$("eq").innerHTML=all.map((f,j)=>(j===a.length?"<b>→</b>":j?"<b>+</b>":"")+`<div class="sp"><div>${sub(f)}</div><div class="st"><button data-j="${j}" data-d="-1" aria-label="Diminuisci">−</button><input inputmode="numeric" data-j="${j}" value="${c[j]}" aria-label="Coefficiente di ${f}"><button data-j="${j}" data-d="1" aria-label="Aumenta">+</button></div></div>`).join("");
+$("tab").innerHTML="";say("Scegli i coefficienti (puoi solo cambiare quelli: gli indici nelle formule non si toccano). Il coefficiente 1 va lasciato a 1.")}
+function set(j,v){c[j]=v;$("eq").querySelector(`input[data-j="${j}"]`).value=v||"";$("tab").innerHTML="";say("Premi Controlla quando sei pronto.")}
+$("eq").onclick=e=>{const d=e.target.dataset;if(d.d)set(+d.j,Math.max(1,c[d.j]+ +d.d))};
+$("eq").oninput=e=>{const v=e.target.value.replace(/\D/g,"").slice(0,3);set(+e.target.dataset.j,+v)};
+$("check").onclick=()=>{if(c.some(v=>!v))return say("Ogni coefficiente deve essere un intero maggiore di zero.","no");
+const [a,b]=parts(R[k]),L=side(a,c),P=side(b,c.slice(a.length)),el=Object.keys(L),qa=total(a,c),qb=total(b,c.slice(a.length)),q=v=>v>0?"+"+v:String(v).replace("-","−");
+$("tab").innerHTML="<table><tr><th>Elemento</th><th>Reagenti</th><th>Prodotti</th></tr>"+el.map(e=>`<tr class="${L[e]!==P[e]?"bad":""}"><td>${e} ${L[e]!==P[e]?"✗":"✓"}</td><td>${L[e]}</td><td>${P[e]}</td></tr>`).join("")+(l?`<tr class="${qa!==qb?"bad":""}"><td>Carica ${qa!==qb?"✗":"✓"}</td><td>${q(qa)}</td><td>${q(qb)}</td></tr>`:"")+"</table>";
+if(el.every(e=>L[e]===P[e])&&qa===qb){const g=c.reduce(gcd);say(g>1?`Gli atomi tornano, ma i coefficienti non sono i più piccoli: dividili tutti per ${g}.`:"Corretto: la reazione è bilanciata.",g>1?"no":"ok")}
+else{tries++;let h=qa!==qb?" La carica totale deve essere uguale nei due membri (non per forza zero).":"";if(tries>1&&el.some(e=>L[e]!==P[e])){const all=[...a,...b],n=e=>all.filter(f=>count(f)[e]).length;const e=el.filter(e=>L[e]!==P[e]).sort((x,y)=>(/^[HO]$/.test(x)-/^[HO]$/.test(y))||n(x)-n(y))[0];h+=` Suggerimento: riparti da ${e}; lascia H e O per ultimi, quando puoi.`}say("Non è ancora bilanciata: guarda le righe con ✗."+h,"no")}};
+$("clear").onclick=()=>load(k);$("next").onclick=()=>load((k+1)%R.length);$("ex").onchange=e=>load(+e.target.value);
+document.querySelectorAll("[data-l]").forEach(x=>x.onclick=()=>{level(+x.dataset.l);load(0)});
+let G={st:0,v:{}};
+const nm=(f,n)=>(n>1?n+" ":"")+sub(f).replace("e<sup>−</sup>","e<sup>−</sup>");
+const eqn=(L,Rr)=>Object.entries(L).map(([f,n])=>nm(f,n)).join(" + ")+" → "+Object.entries(Rr).map(([f,n])=>nm(f,n)).join(" + ");
+/* boxes of one step: [id, species, side, minimum] */
+function boxes(st,x,S){const H=x[4]==="a"?"H^+":"OH^-",out=[];
+if(st===1||st===2){const h=st===1?[x[0],x[1]]:[x[2],x[3]];["L","R"].forEach((d,i)=>{if(h[i])out.push([st+d+h[i],h[i],d,1]);["H2O",H,"e^-"].forEach(f=>{if(f!==h[i])out.push([st+d+f,f,d,0])})})}
+if(st===4){["L","R"].forEach((d,i)=>{[x[i],x[2+i]].forEach(f=>{if(f&&f!==H)out.push([st+d+f,f,d,1])});["H2O",H].forEach(f=>out.push([st+d+f,f,d,0]))})}
+return out}
+const val=b=>G.v[b[0]]??b[3];
+const box=(id,label,v,min)=>`<div class="sp"><div>${label}</div><div class="st"><button data-id="${id}" data-d="-1" data-min="${min}" aria-label="Diminuisci">−</button><input inputmode="numeric" data-id="${id}" value="${v}" aria-label="Coefficiente"><button data-id="${id}" data-d="1" data-min="${min}" aria-label="Aumenta">+</button></div></div>`;
+function draw(msg,cls,table){if(l===4)return draw5(msg,cls);if(l===3)return draw4(msg,cls);const x=R[k],S=solve(x),st=G.st,med=x[4]==="a"?"acido":"basico";
+let h=`<p><b>Ambiente ${med}.</b> Specie in gioco: ${[x[0],x[2]].map(sub).join(" + ")} → ${[x[1],x[3]].map(f=>f?sub(f):"?").join(" + ")}</p>`;
+if(st>0)h+=`<div class="done">✓ Si ossida ${sub(x[0])}, si riduce ${sub(x[2])}</div>`;
+if(st>1)h+=`<div class="done">✓ Ossidazione: ${eqn(S.ox.L,S.ox.R)}</div>`;
+if(st>2)h+=`<div class="done">✓ Riduzione: ${eqn(S.red.L,S.red.R)}</div>`;
+if(st>3)h+=`<div class="done">✓ Moltiplicatori: ossidazione × ${S.mo}, riduzione × ${S.mr}</div>`;
+const title=["Passo 1 · Quale specie si ossida?","Passo 2 · Semireazione di ossidazione","Passo 3 · Semireazione di riduzione","Passo 4 · Per quanto moltiplichi le due semireazioni?","Passo 5 · Reazione complessiva, già semplificata"][st];
+if(title)h+=`<h2>${title}</h2>`;
+if(st===1||st===2){const p=plan(x,st),n=G.sub||0,w=p.steps[n],[L,Rr]=now(p,n);
+const q={atoms:"Prima gli atomi diversi da O e H: che coefficienti servono?",H2O:"Ora l’ossigeno: serve acqua? In quale membro, e quante molecole?","H^+":"Ora l’idrogeno: servono H⁺? In quale membro, e quanti?","e^-":"Ora la carica: in quale membro vanno gli elettroni, e quanti?",OH:"Ambiente basico: quanti OH⁻ aggiungi a ENTRAMBI i membri per neutralizzare gli H⁺?",simp:"Semplifica l’acqua presente nei due membri: in quale membro resta, e quante molecole?"}[w];
+h+=`<div class="now">${eqn(L,Rr).replace("<sup></sup>","")}</div><p>${q}</p>`;
+if(w==="atoms")h+=`<div class="eq">${box(st+"a0",sub(p.from),G.v[st+"a0"]??1,1)}${box(st+"a1",sub(p.to),G.v[st+"a1"]??1,1)}</div>`;
+else{const id=st+w;if(w!=="OH")h+=`<div class="row">${[["L","Nei reagenti"],["R","Nei prodotti"],["0",w==="simp"?"Non ne resta":"Non serve"]].map(([v,t])=>`<button data-side="${v}" class="${G.v[id+"s"]===v?"on":""}">${t}</button>`).join("")}</div>`;
+if(G.v[id+"s"]!=="0")h+=`<div class="eq">${box(id,w==="OH"?"OH⁻ per membro":w==="simp"?"H₂O":sub(w),G.v[id]??0,0)}</div>`}}
+if(st===0)h+=`<div class="row">${(k%2?[x[2],x[0]]:[x[0],x[2]]).map(f=>`<button data-ox="${f}">${sub(f)}</button>`).join("")}</div>`;
+const kind=st===4?4:0;
+if(kind){const B=boxes(kind,x,S);h+=["L","R"].map(d=>`<div class="lab">${d==="L"?"Reagenti":"→ Prodotti"}</div><div class="eq">${B.filter(b=>b[2]===d).map(b=>box(b[0],sub(b[1]),val(b),b[3])).join("")}</div>`).join("");
+}
+if(st===3)h+=`<div class="eq">${box("mo","Ossidazione ×",G.v.mo??1,1)}${box("mr","Riduzione ×",G.v.mr??1,1)}</div>`;
+if(st===5)h+=`<div class="done ok">✓ ${eqn(S.L,S.R)}</div>`;
+h+=`<div class="row">${st>0&&st<5?'<button class="on" data-a="check">Controlla</button>':""}<button data-a="again">Ricomincia</button><button data-a="next">Prossima</button></div>`;
+h+=`<div id="gm" role="status" class="${cls||""}">${msg||(st===5?"Reazione completata e bilanciata.":"")}</div>${table||""}`;
+$("g").innerHTML=h}
+const sq=v=>v>0?"+"+v:String(v).replace("-","−");
+/* level 4: free writing, one check at the end. G.v[block+side] = {species: coefficient} */
+const NAMES=["Semireazione di ossidazione","Semireazione di riduzione","Reazione complessiva"];
+function draw4(msg,cls){const x=R[k],med=x[4]==="a"?"acido":"basico",H=x[4]==="a"?"H^+":"OH^-";
+const mains=[x[0],x[1],x[2],x[3]].filter(Boolean);
+let h=`<p><b>Ambiente ${med}.</b> Reagiscono ${sub(x[0])} e ${sub(x[2])}. Si ottengono anche: ${[x[1],x[3]].filter(Boolean).map(sub).join(" e ")}.</p><p class="note">Scrivi tu le due semireazioni e la reazione complessiva. Aggiungi le specie che servono in ciascun membro.</p>`;
+NAMES.forEach((t,i)=>{h+=`<h2>${t}</h2>`;const opts=[...new Set([...mains,"H2O",H,...(i<2?["e^-"]:[])])];
+for(const d of ["L","R"]){const key=i+d,o=G.v[key]||{};h+=`<div class="lab">${d==="L"?"Reagenti":"→ Prodotti"}</div><div class="eq">${Object.entries(o).map(([f,n])=>`<div class="sp"><div>${sub(f)}</div><div class="st"><button data-k="${key}" data-f="${f}" data-d="-1" aria-label="Diminuisci o togli">−</button><input inputmode="numeric" data-k="${key}" data-f="${f}" value="${n||""}" aria-label="Coefficiente"><button data-k="${key}" data-f="${f}" data-d="1" aria-label="Aumenta">+</button></div></div>`).join("")}</div><select data-add="${key}" aria-label="Aggiungi una specie"><option value="">+ Aggiungi specie…</option>${opts.filter(f=>!(f in o)).map(f=>`<option value="${f}">${uni(f).replace("e⁻","e⁻")}</option>`).join("")}</select>`}});
+h+=`<div class="row"><button class="on" data-a="check">Controlla</button><button data-a="again">Ricomincia</button><button data-a="next">Prossima</button></div><div id="gm" role="status" class="${cls||""}">${msg||""}</div>`;
+$("g").innerHTML=h}
+/* returns "" if the block is right, otherwise what is wrong, without giving the answer */
+function judge(L,P,want){const same=(a,b)=>Object.keys({...a,...b}).every(f=>a[f]===b[f]);if(same(L,want.L)&&same(P,want.R))return"";
+if(!Object.keys(L).length||!Object.keys(P).length)return"è incompleta.";
+if([...Object.values(L),...Object.values(P)].some(v=>!v))return"manca un coefficiente.";
+const atoms=o=>Object.entries(o).reduce((t,[f,n])=>{if(f!=="e^-"){const c=count(f);for(const e in c)t[e]=(t[e]||0)+c[e]*n}return t},{});
+const A=atoms(L),Z=atoms(P),bad=Object.keys({...A,...Z}).filter(e=>A[e]!==Z[e]);if(bad.length)return`non tornano gli atomi di ${bad.join(", ")}.`;
+const q=o=>Object.entries(o).reduce((t,[f,n])=>t+charge(f)*n,0);if(q(L)!==q(P))return"non torna la carica.";
+if(Object.keys(L).some(f=>P[f]))return"una specie compare in entrambi i membri: semplifica.";
+if([...Object.values(L),...Object.values(P)].reduce(gcd)>1)return"i coefficienti non sono i più piccoli.";
+return"è bilanciata, ma non è quella richiesta: controlla specie e verso."}
+function check4(){const S=solve(R[k]),res=[S.ox,S.red,S].map((w,i)=>judge(G.v[i+"L"]||{},G.v[i+"R"]||{},w));
+const ok=res.every(r=>!r);draw(res.map((r,i)=>`${r?"✗":"✓"} ${NAMES[i]}${r?": "+r:""}`).join("<br>")+(ok?"<br><b>Tutto corretto.</b>":""),ok?"ok":"no")}
+const volt=v=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(2).replace(".",",")+" V";
+function entry(key,opts){const o=G.v[key]||{};return`<div class="eq">${Object.entries(o).map(([f,n])=>`<div class="sp"><div>${sub(f)}</div><div class="st"><button data-k="${key}" data-f="${f}" data-d="-1" aria-label="Diminuisci o togli">−</button><input inputmode="numeric" data-k="${key}" data-f="${f}" value="${n||""}" aria-label="Coefficiente"><button data-k="${key}" data-f="${f}" data-d="1" aria-label="Aumenta">+</button></div></div>`).join("")}</div><select data-add="${key}" aria-label="Aggiungi una specie"><option value="">+ Aggiungi specie…</option>${opts.filter(f=>!(f in o)).map(f=>`<option value="${f}">${uni(f)}</option>`).join("")}</select>`}
+function draw5(msg,cls){const X=redox5(R[k]),st=G.st,shown=k%2?[X.lo,X.hi]:[X.hi,X.lo],all=[...new Set([shown[0][0],shown[0][1],shown[1][0],shown[1][1]])];
+let h=`<table><tr><th>Coppia (ox/red)</th><th>E°</th></tr>${shown.map(c=>`<tr><td>${sub(c[0])} / ${sub(c[1])}</td><td>${volt(c[2])}</td></tr>`).join("")}</table><p class="note">Condizioni standard: soluzioni 1 M, gas a 1 bar, 25 °C, quindi pH 0. E° indica il verso spontaneo, non la velocità.</p>`;
+if(st===0){h+=`<h2>Passo 1 · Quale reazione è spontanea?</h2><p>Assegna due specie ai reagenti e due ai prodotti.</p>`+all.map(f=>`<div class="pick"><b>${sub(f)}</b>${[["L","Reagente"],["R","Prodotto"]].map(([v,t])=>`<button data-p="${f}" data-v="${v}" class="${G.v["p"+f]===v?"on":""}">${t}</button>`).join("")}</div>`).join("")}
+else{const eq=(a)=>a.map(sub).join(" + ");h+=`<div class="done">✓ ${eq(X.reag)} → ${eq(X.prod)}</div>`}
+if(st===1){h+=`<h2>Passo 2 · Bilancia la reazione complessiva</h2><p class="note">Aggiungi, se servono, H₂O e H⁺.</p>`;
+for(const d of ["L","R"]){const key="2"+d;if(!G.v[key])G.v[key]=Object.fromEntries((d==="L"?X.reag:X.prod).map(f=>[f,1]));h+=`<div class="lab">${d==="L"?"Reagenti":"→ Prodotti"}</div>`+entry(key,[...new Set([...(d==="L"?X.reag:X.prod),"H2O","H^+"])])}}
+if(st===2){const f=o=>Object.entries(o).map(([f,n])=>nm(f,n)).join(" + "),d=X.hi[2]-X.lo[2];h+=`<div class="done ok">✓ ${f(X.sol.L)} → ${f(X.sol.R)}<br>ΔE° = ${volt(X.hi[2])} − (${volt(X.lo[2])}) = <b>${volt(d)}</b></div>`}
+h+=`<div class="row">${st<2?'<button class="on" data-a="check">Controlla</button>':""}<button data-a="again">Ricomincia</button><button data-a="next">Prossima</button></div><div id="gm" role="status" class="${cls||""}">${msg||""}</div>`;
+$("g").innerHTML=h}
+function check5(){const X=redox5(R[k]);
+if(G.st===0){const species=[...new Set([...X.reag,...X.prod])],side=v=>species.filter(f=>G.v["p"+f]===v),a=side("L"),b=side("R");
+if(a.length!==2||b.length!==2)return draw("Servono due reagenti e due prodotti.","no");
+const same=(x,y)=>x.every(f=>y.includes(f));
+if(same(a,X.reag)){G.st=1;return draw("Corretto: la coppia con E° maggiore si riduce.","ok")}
+if(same(a,X.prod))return draw("Hai scritto il verso opposto, che non è spontaneo. Quale coppia ha E° maggiore? Quella si riduce.","no");
+return draw("In una redox reagiscono la forma ossidata di una coppia e la forma ridotta dell’altra.","no")}
+const why=judge(G.v["2L"]||{},G.v["2R"]||{},X.sol);if(why)return draw("La reazione "+why,"no");G.st=2;draw("Reazione bilanciata e spontanea.","ok")}
+function check(){if(l===4)return check5();if(l===3)return check4();const x=R[k],S=solve(x),st=G.st;
+if(st===1||st===2){const p=plan(x,st),n=G.sub||0,w=p.steps[n],[L,Rr]=now(p,n),id=st+w;
+const tot=(o,e)=>Object.entries(o).reduce((t,[f,c])=>t+(f==="e^-"||f==="?"?0:(count(f)[e]||0)*c),0),ch=o=>Object.entries(o).reduce((t,[f,c])=>t+(f==="?"?0:charge(f)*c),0);
+if(w==="atoms"){if((G.v[st+"a0"]??1)!==p.A.L[p.from]||(G.v[st+"a1"]??1)!==p.A.R[p.to])return draw("Conta solo gli atomi diversi da O e H, e usa i coefficienti più piccoli.","no")}
+else if(w==="OH"){if((G.v[id]??0)!==p.h)return draw("Gli OH⁻ devono essere tanti quanti gli H⁺ da neutralizzare.","no")}
+else{const side=G.v[id+"s"],v=side==="0"?0:(G.v[id]??0);if(!side)return draw("Scegli prima il membro.","no");
+let ok;if(w==="simp"){const o={...L},z={...Rr};cancel(o,z);ok=side==="0"?!o.H2O&&!z.H2O:(side==="L"?o:z).H2O===v}
+else{const t=p.net(w);ok=side==="0"?t===0:v===Math.abs(t)&&v>0&&(t>0?"R":"L")===side}
+if(!ok){const why={H2O:`Atomi di O: ${tot(L,"O")} nei reagenti, ${tot(Rr,"O")} nei prodotti. L’acqua va dove l’ossigeno manca.`,"H^+":`Atomi di H: ${tot(L,"H")} nei reagenti, ${tot(Rr,"H")} nei prodotti.`,"e^-":`Carica: ${sq(ch(L))} nei reagenti, ${sq(ch(Rr))} nei prodotti. Ogni elettrone vale −1.`,simp:"Togli da entrambi i membri lo stesso numero di molecole d’acqua."}[w];return draw(why,"no")}}
+G.sub=n+1;if(G.sub===p.steps.length){G.sub=0;G.st++}return draw("Corretto.","ok")}
+if(st===3){const a=G.v.mo??1,b=G.v.mr??1,no=S.ox.R["e^-"],nr=S.red.L["e^-"];
+if(!a||!b||a*no!==b*nr)return draw(`Elettroni ceduti: ${a*no}. Elettroni acquistati: ${b*nr}. Devono essere uguali.`,"no");
+if(a!==S.mo)return draw("Gli elettroni si pareggiano, ma usa i moltiplicatori più piccoli possibile.","no");
+G.st=4;return draw("Ora somma e semplifica ciò che compare in entrambi i membri.","ok")}
+const B=boxes(st,x,S),L={},P={};for(const b of B){const v=val(b);if(b[3]&&!v)return draw("Le specie principali devono avere un coefficiente di almeno 1.","no");if(v)(b[2]==="L"?L:P)[b[1]]=v}
+const atoms=o=>Object.entries(o).reduce((t,[f,n])=>{if(f!=="e^-"){const c=count(f);for(const e in c)t[e]=(t[e]||0)+c[e]*n}return t},{});
+const A=atoms(L),Z=atoms(P),el=[...new Set([...Object.keys(A),...Object.keys(Z)])],qa=Object.entries(L).reduce((t,[f,n])=>t+charge(f)*n,0),qb=Object.entries(P).reduce((t,[f,n])=>t+charge(f)*n,0);
+const bad=el.some(e=>A[e]!==Z[e])||qa!==qb;
+if(bad)return draw("Non è ancora bilanciata: guarda le righe con ✗.","no","<table><tr><th></th><th>Reagenti</th><th>Prodotti</th></tr>"+el.map(e=>`<tr class="${A[e]!==Z[e]?"bad":""}"><td>${e} ${A[e]!==Z[e]?"✗":"✓"}</td><td>${A[e]||0}</td><td>${Z[e]||0}</td></tr>`).join("")+`<tr class="${qa!==qb?"bad":""}"><td>Carica ${qa!==qb?"✗":"✓"}</td><td>${sq(qa)}</td><td>${sq(qb)}</td></tr></table>`);
+if(Object.keys(L).some(f=>P[f]))return draw("Il bilancio torna, ma la stessa specie compare in entrambi i membri: semplifica.","no");
+if([...Object.values(L),...Object.values(P)].reduce(gcd)>1)return draw("Il bilancio torna, ma i coefficienti non sono i più piccoli.","no");
+if(st===1&&!P["e^-"]||st===2&&!L["e^-"])return draw("Controlla da che parte stanno gli elettroni.","no");
+G.st++;draw("Corretto.","ok")}
+$("g").onclick=e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+if(d.p){G.v["p"+d.p]=d.v;draw("")}
+else if(d.k){const o=G.v[d.k],n=(o[d.f]||0)+ +d.d;if(n<1)delete o[d.f];else o[d.f]=n;draw("")}
+else if(d.side){G.v[G.st+plan(R[k],G.st).steps[G.sub||0]+"s"]=d.side;draw("")}
+else if(d.ox){if(d.ox===R[k][0]){G.st=1;draw("Corretto.","ok")}else draw("No: quella specie acquista elettroni, quindi si riduce. Confronta i numeri di ossidazione.","no")}
+else if(d.d){const i=$("g").querySelector(`input[data-id="${d.id}"]`),v=Math.max(+d.min,(+i.value||0)+ +d.d);i.value=G.v[d.id]=v}
+else if(d.a==="check")check();else if(d.a==="again")load(k);else if(d.a==="next")load((k+1)%R.length)};
+$("g").onchange=e=>{const key=e.target.dataset.add;if(key&&e.target.value){(G.v[key]=G.v[key]||{})[e.target.value]=1;draw("")}};
+$("g").oninput=e=>{if(e.target.dataset.add!==undefined)return;const v=e.target.value.replace(/\D/g,"").slice(0,3);e.target.value=v;const d=e.target.dataset;if(d.k)G.v[d.k][d.f]=+v;else G.v[d.id]=+v};
+const start=d=>{level(d&&d.l||0);load(d&&d.k||0,d&&(d.l>1?d.g:d.c))};
+window.claude?.hot?.snapshot(()=>({l,k,c,g:G}));window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+if(typeof module!=="undefined")module.exports={redox5,LV,count,side,parts,gcd,total,solve,charge,plan,now};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
