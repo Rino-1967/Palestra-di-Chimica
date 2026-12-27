@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Palestra di Chimica"
+abstract: "Interactive web exercises for general, inorganic and organic chemistry courses, in Italian: Lewis structures, inorganic nomenclature, reaction balancing, stoichiometry, chemical equilibrium, acids, bases and pH, buffers, titrations, solubility equilibria, organic nomenclature, reaction mechanisms and plant metabolites."
+type: software
+authors:
+  - family-names: "Conte"
+    given-names: "Pellegrino"
+    orcid: "https://orcid.org/0000-0002-2211-1225"
+    affiliation: "University of Palermo, Italy"
+version: "0.1.0"
+date-released: "2026-12-27"
+license: PolyForm-Noncommercial-1.0.0
+repository-code: "https://github.com/Rino-1967/Palestra-di-Chimica"
+url: "https://rino-1967.github.io/Palestra-di-Chimica/"
+keywords:
+  - chemistry education
+  - general chemistry
+  - organic chemistry
+  - exercises
+  - web application
