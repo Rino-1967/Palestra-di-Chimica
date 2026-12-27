@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palestra delle titolazioni</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a>
+<h1>Palestra delle titolazioni</h1>
+<div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<button id="go">Controlla</button>
+<div class="card" id="plot" hidden></div>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const Kw=1e-14, F=0.05916;
+function charge(pKa,h){let t=1,s=1,q=0;pKa.forEach((p,i)=>{t*=10**-p/h;s+=t;q+=(i+1)*t});return q/s}
+// exact pH from the charge balance; cb = strong cations minus strong anions
+function pH(acid,ca,cb){let lo=-1,hi=15;for(let i=0;i<60;i++){const m=(lo+hi)/2,h=10**-m;
+  const f=h+cb-Kw/h-(acid?ca*charge(acid,h):ca);if(f>0)lo=m;else hi=m}return (lo+hi)/2}
+const num=(label,val,tol,hint,traps)=>({label,val,tol,hint,traps:traps||[]});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const it=(x,d)=>x.toFixed(d).replace(".",",");
+const vol=v=>it(v,Number.isInteger(v)?0:Number.isInteger(+(v*10).toFixed(6))?1:2);
+const sig=(label,v,hint,traps)=>num(label+" (tre cifre significative)",v,Math.abs(v)*0.006,hint,traps);
+// curve of a titration: kind: "a" acid + NaOH, "b" base + HCl
+function curve(pKa,kind,Va,Ca,Ct,nb){return V=>{const d=Va+V,c=Ca*Va/d,t=Ct*V/d;
+  if(kind==="a")return pH(pKa,c,t);return pKa?pH(pKa,c,c*(nb||1)-t):pH(null,t,c)}}
+// ---------- level 1 ----------
+const AC=[ // text of analyte, titrant, ratio, note
+["HCl","NaOH",1,""],["H₂SO₄","NaOH",2," fino alla neutralizzazione di entrambi i protoni"],["HNO₃","KOH",1,""],
+["H₂C₂O₄ (acido ossalico)","NaOH",2," fino al secondo punto equivalente"],["CH₃COOH","NaOH",1,""],
+["H₃PO₄","NaOH",2," fino al viraggio della fenolftaleina (secondo punto equivalente)"],["H₃PO₄","NaOH",1," fino al viraggio del metilarancio (primo punto equivalente)"],
+["Ca(OH)₂","HCl",2,""],["Ba(OH)₂","HCl",2,""],["Na₂CO₃","HCl",2," fino a formare CO₂ (viraggio del metilarancio)"]];
+const L1=Array.from({length:30},(_,i)=>{const [a,t,n,note]=AC[i%10],Va=[20,25,10][(i+Math.floor(i/10))%3],Ct=a==="Ca(OH)₂"?0.02:[0.1,0.05,0.2][(i+Math.floor(i/3))%3], // Ca(OH)2 dissolves only up to about 0.02 mol/L
+  Vt=[24.60,18.35,31.20,12.75,22.40,27.85,15.60,20.90,33.15,16.45,29.30,13.80][(i*5)%12]+0.05*Math.floor(i/12);
+  const C=Ct*Vt/(Va*n);
+  const q=sig("Concentrazione del campione (mol/L)",C,"Moli di titolante, poi rapporto stechiometrico, poi dividi per il volume del campione.",n>1?[[C*n,"Hai usato C₁V₁ = C₂V₂ senza il rapporto stechiometrico."],[C*n*n,"Hai applicato il rapporto stechiometrico al contrario."]]:[]);
+  return {text:vol(Va)+",00 mL di "+a+" richiedono "+it(Vt,2)+" mL di "+t+" "+it(Ct,4)+" M"+note+".",
+  qs:[sel("Moli di "+t+" per ogni mole di campione",["1","2","3"],String(n),"Scrivi la reazione bilanciata che avviene fino al punto indicato."),q]}});
+// ---------- level 2 ----------
+const SS=[];for(const Va of [20,25,50,10,40])for(const Ca of [0.05,0.1,0.2,0.02])for(const Ct of [0.1,0.2,0.05]){const e=+(Va*Ca/Ct).toFixed(6);if(e>=10&&e<=50&&Number.isInteger(e))SS.push([Va,Ca,Ct,e])}
+const L2=Array.from({length:30},(_,i)=>{const [Va,Ca,Ct,e]=SS[i%SS.length],base=(i+Math.floor(i/SS.length))%3===2,an=base?["NaOH","KOH"][i%2]:["HCl","HNO₃"][i%2],ti=base?"HCl":"NaOH";
+  const f=curve(null,base?"b":"a",Va,Ca,Ct),p=[0,e/2,e,e*(i%2?1.5:1.2)].map(v=>+v.toFixed(2));
+  const h=["Prima di aggiungere conta solo il campione.","Sottrai le moli del titolante a quelle del campione e usa il volume totale.","Confronta le moli dei due reagenti.","Quale reagente è in eccesso? Usa il volume totale."];
+  return {text:vol(Va)+",00 mL di "+an+" "+it(Ca,4)+" M sono titolati con "+ti+" "+it(Ct,4)+" M. Calcola il pH dopo le aggiunte indicate.",
+  curve:{f,max:Math.ceil(e*1.6/5)*5,y:[0,14],yl:"pH"},qs:p.map((v,k)=>num("pH con "+vol(v)+" mL di "+ti,f(v),0.05,h[k]))}});
+// ---------- level 3 ----------
+const WA=[["CH₃COOH",4.76],["HCOOH",3.75],["CH₃CH₂COOH (acido propanoico)",4.87],["HClO",7.53],["CH₃CH(OH)COOH (acido lattico)",3.86],["HF",3.17]];
+const WB=[["NH₃",9.25],["CH₃NH₂ (metilammina)",10.64],["C₅H₅N (piridina)",5.23]];
+const L3=Array.from({length:30},(_,i)=>{const base=i%3===2,[an,p]=base?WB[Math.floor(i/3)%3]:WA[(i-Math.floor(i/3))%6],
+  Va=[25,20,50][(i+Math.floor(i/4))%3],Ct=[0.1,0.2,0.05][(i+Math.floor(i/7))%3],e=[20,24,30,16,25][(i+Math.floor(i/6))%5],Ca=+(Ct*e/Va).toFixed(6),ti=base?"HCl":"NaOH";
+  const f=curve([p],base?"b":"a",Va,Ca,Ct),h=base?["Base debole da sola: usa Kb.","Che rapporto c'è tra le due specie della coppia?","Rimane solo l'acido coniugato: la soluzione è acida o basica?","Domina l'acido forte in eccesso."]:["Acido debole da solo: usa Ka.","Che rapporto c'è tra le due specie della coppia?","Rimane solo la base coniugata: è acida o basica?","Domina la base forte in eccesso."];
+  return {text:vol(Va)+",00 mL di "+an+" "+it(Ca,4)+" M "+(base?"(pKa dell'acido coniugato = ":"(pKa = ")+it(p,2)+") sono titolati con "+ti+" "+it(Ct,4)+" M.",
+  curve:{f,max:Math.ceil(e*1.6/5)*5,y:[0,14],yl:"pH"},qs:[0,e/2,e,e*1.25].map((v,k)=>num("pH con "+vol(v)+" mL di "+ti,f(v),0.05,h[k]))}});
+// ---------- level 4 ----------
+const PP=[["H₃PO₄",[2.14,7.20,12.36]],["H₂CO₃",[6.35,10.33]],["H₂SO₃",[1.81,7.20]],["H₂C₂O₄ (acido ossalico)",[1.25,4.27]],["acido maleico",[1.92,6.27]],["acido ftalico",[2.95,5.41]],["Na₂CO₃",[6.35,10.33],"b"]];
+const L4=Array.from({length:30},(_,i)=>{const [an,pKa,kind]=PP[i%7],b=kind==="b",cap={"H₂CO₃":0.03,"Na₂CO₃":0.05,"acido ftalico":0.04}[an]||1,C0=[0.1,0.2,0.05,0.1,0.5][(i+Math.floor(i/7))%5],Va=[20,25,50][(i+Math.floor(i/5))%3],e=[20,16,24,30,10][Math.floor(i/7)%5],Ct=C0*e/Va>cap?0.02:C0,Ca=+(Ct*e/Va).toFixed(6),ti=b?"HCl":"NaOH";
+  const f=curve(pKa,b?"b":"a",Va,Ca,Ct,2);
+  const pts=b?[[0,"iniziale","È la base più forte della coppia: conta la sua idrolisi."],[e/2,"prima semiequivalenza","Quale coppia coniugata è presente?"],[e,"primo punto equivalente","Quale specie anfiprotica è presente?"],[2*e,"secondo punto equivalente","Rimane H₂CO₃ in soluzione."]]
+   :[[0,"iniziale","Conta la prima dissociazione e controlla se l'approssimazione della radice quadrata regge."],[e/2,"prima semiequivalenza","Scrivi l'equilibrio con le concentrazioni effettive, senza trascurare [H⁺]."],[e,"primo punto equivalente","Quale specie anfiprotica è presente?"],[1.5*e,"seconda semiequivalenza","Quale coppia coniugata è presente in quantità uguali?"]];
+  return {text:vol(Va)+",00 mL di "+an+" "+it(Ca,4)+" M (pKa "+pKa.map(p=>it(p,2)).join("; ")+") sono titolati con "+ti+" "+it(Ct,4)+" M."+(/CO₃|SO₃/.test(an)?" Il gas che si può formare ("+(an.includes("SO₃")?"SO₂":"CO₂")+") si considera interamente in soluzione.":""),
+  curve:{f,max:Math.ceil(e*(pKa.length===3?3.4:2.6)/5)*5,y:[0,14],yl:"pH"},
+  qs:pts.map(([v,n,h])=>{const val=f(v),tr=[];if(!b&&v===e/2&&Math.abs(val-pKa[0])>0.1)tr.push([pKa[0],"pH = pKa₁ qui non vale: l'acido è troppo dissociato."]);
+    return num("pH con "+vol(v)+" mL di "+ti+" ("+n+")",val,0.05,h,tr)})}});
+// ---------- level 5: redox ----------
+function ceFe(n){return V=>{if(V<=0)return NaN;if(Math.abs(V-n)<1e-9)return (0.77+1.61)/2;return V<n?0.77+F*Math.log10(V/(n-V)):1.61+F*Math.log10((V-n)/n)}}
+const CE=Array.from({length:10},(_,i)=>{const Va=[25,20,10,50,25][i%5],C=[0.1,0.05,0.02,0.1,0.2][(i+Math.floor(i/5))%5],Ct=[0.1,0.05,0.1][i%3],e=+(Va*C/Ct).toFixed(4),f=ceFe(e);
+  const pts=[[0.2,"Quale coppia ha entrambe le forme in quantità apprezzabile?"],[0.5,"Che rapporto c'è tra Fe³⁺ e Fe²⁺?"],[1,"Al punto equivalente contano entrambe le coppie."],[[1.2,1.5,1.1][i%3],"Ora c'è Ce⁴⁺ in eccesso: cambia la coppia."]];
+  if(i%2)pts[0][0]=0.8;
+  return {text:vol(Va)+",00 mL di Fe²⁺ "+it(C,4)+" M sono titolati con Ce⁴⁺ "+it(Ct,4)+" M. E°(Fe³⁺/Fe²⁺) = 0,77 V; E°(Ce⁴⁺/Ce³⁺) = 1,61 V (il valore reale dipende dal mezzo acido); T = 25 °C. Calcola il potenziale E (V) rispetto all'elettrodo standard a idrogeno.",
+  curve:{f,max:Math.ceil(e*1.6/5)*5,min:0.02*e,y:[0.6,1.8],yl:"E (V)"},qs:pts.map(([x,h])=>{const v=+(x*e).toFixed(2);return num("E con "+vol(v)+" mL di Ce⁴⁺",f(v),0.01,h)})}});
+const R=(text,opts,ratio,q)=>({text,qs:[sel(ratio[0],opts,ratio[1],"Scrivi le due semireazioni e uguaglia gli elettroni."),q]});
+const OPT=["1/2","1","2/5","5/2","2","5","6"];
+const PM=[];
+[["Fe²⁺","5",5,25.00,0.0200,23.40],["ossalato C₂O₄²⁻","5/2",2.5,20.00,0.0200,18.65],["H₂O₂","5/2",2.5,10.00,0.0200,27.30],["NO₂⁻ (nitrito)","5/2",2.5,25.00,0.0100,21.75],["Fe²⁺","5",5,50.00,0.0100,32.10],["H₂O₂","5/2",2.5,25.00,0.0500,14.20]].forEach(([a,r,n,Va,Ct,Vt])=>{const C=n*Ct*Vt/Va;
+  PM.push(R(it(Va,2)+" mL di una soluzione di "+a+" richiedono, in ambiente acido, "+it(Vt,2)+" mL di KMnO₄ "+it(Ct,4)+" M.",OPT,["Moli di analita per ogni mole di KMnO₄",r],
+  sig("Concentrazione dell'analita (mol/L)",C,"Moli di KMnO₄, poi rapporto stechiometrico, poi dividi per il volume.",[[C/n,"Manca il rapporto stechiometrico."]])))});
+[[0.2500,0.0200,21.30],[0.4000,0.0250,27.45]].forEach(([m,Ct,Vt])=>{const w=5*Ct*Vt/1000*55.845/m*100;
+  PM.push(R(it(m,4)+" g di un minerale sono sciolti e tutto il ferro è ridotto a Fe²⁺. La titolazione richiede "+it(Vt,2)+" mL di KMnO₄ "+it(Ct,4)+" M (Fe = 55,85 g/mol).",OPT,["Moli di Fe²⁺ per ogni mole di KMnO₄","5"],
+  sig("Percentuale in massa di Fe nel minerale",w,"Moli di Fe²⁺, poi grammi di ferro, poi percentuale sulla massa del campione.",[[w/5,"Manca il rapporto stechiometrico."]])))});
+[[0.1340,20.35],[0.1675,24.60]].forEach(([m,V])=>{const C=m/134.00*0.4/(V/1000);
+  PM.push(R("Per standardizzare una soluzione di KMnO₄ si sciolgono "+it(m,4)+" g di Na₂C₂O₄ (134,00 g/mol) in ambiente acido: servono "+it(V,2)+" mL di permanganato.",OPT,["Moli di KMnO₄ per ogni mole di ossalato","2/5"],
+  sig("Concentrazione di KMnO₄ (mol/L)",C,"Moli di ossalato, poi rapporto stechiometrico, poi dividi per il volume di permanganato.",[[C*2.5,"Hai invertito il rapporto, o non l'hai applicato."]])))});
+const IOD=[];
+[["Cu²⁺","1",1,25.00,0.1000,22.45,"2 Cu²⁺ + 4 I⁻ → 2 CuI + I₂"],["ClO⁻ (candeggina diluita)","2",2,10.00,0.1000,17.80,"ClO⁻ + 2 I⁻ + 2 H⁺ → Cl⁻ + I₂ + H₂O"],["H₂O₂","2",2,10.00,0.1000,19.60,"H₂O₂ + 2 I⁻ + 2 H⁺ → I₂ + 2 H₂O"],["Fe³⁺","1",1,25.00,0.0500,20.15,"2 Fe³⁺ + 2 I⁻ → 2 Fe²⁺ + I₂"],["Cu²⁺","1",1,20.00,0.0500,31.25,"2 Cu²⁺ + 4 I⁻ → 2 CuI + I₂"],["Cr₂O₇²⁻","6",6,10.00,0.1000,25.90,"Cr₂O₇²⁻ + 6 I⁻ + 14 H⁺ → 2 Cr³⁺ + 3 I₂ + 7 H₂O"],["IO₃⁻","6",6,10.00,0.0500,24.30,"IO₃⁻ + 5 I⁻ + 6 H⁺ → 3 I₂ + 3 H₂O"]].forEach(([a,r,n,Va,Ct,Vt,eq])=>{const C=Ct*Vt/(Va*n);
+  IOD.push(R("A "+it(Va,2)+" mL di soluzione di "+a+" si aggiunge KI in eccesso ("+eq+"). Lo iodio liberato richiede "+it(Vt,2)+" mL di Na₂S₂O₃ "+it(Ct,4)+" M.",OPT,["Moli di S₂O₃²⁻ per ogni mole di analita",r],
+  sig("Concentrazione dell'analita (mol/L)",C,"Moli di tiosolfato, poi moli di I₂, poi moli di analita.",n>1?[[C*n,"Manca il rapporto tra analita e tiosolfato."]]:[])))});
+[["KIO₃",214.00,"6",6,0.0892,24.85],["K₂Cr₂O₇",294.18,"6",6,0.1225,23.70]].forEach(([s,M,r,n,m,V])=>{const C=m/M*n/(V/1000);
+  IOD.push(R("Per standardizzare una soluzione di Na₂S₂O₃ si sciolgono "+it(m,4)+" g di "+s+" ("+it(M,2)+" g/mol), si aggiunge KI in eccesso in ambiente acido e lo iodio liberato richiede "+it(V,2)+" mL di tiosolfato.",OPT,["Moli di S₂O₃²⁻ per ogni mole di "+s,r],
+  sig("Concentrazione di Na₂S₂O₃ (mol/L)",C,"Moli di sostanza pesata, poi moli di I₂, poi moli di tiosolfato.",[[C/n,"Manca il rapporto stechiometrico."]])))});
+{const Ct=0.1000,V=18.20,m=5.000,w=Ct*V/1000/2*70.90/m*100;
+  IOD.push(R(it(m,3)+" g di candeggina sono trattati con KI in eccesso in ambiente acido; lo iodio liberato richiede "+it(V,2)+" mL di Na₂S₂O₃ "+it(Ct,4)+" M. Il cloro attivo si esprime come Cl₂ (70,90 g/mol).",OPT,["Moli di S₂O₃²⁻ per ogni mole di Cl₂","2"],
+  sig("Percentuale in massa di cloro attivo",w,"Ogni mole di Cl₂ libera una mole di I₂.",[[w*2,"Manca il rapporto tra Cl₂ e tiosolfato."]])))}
+const L5=[];for(let i=0;i<10;i++)L5.push(CE[i],PM[i],IOD[i]);
+// ---------- level 6: curves ----------
+const IND=[["Metilarancio (3,1–4,4)",3.1,4.4],["Rosso metile (4,4–6,2)",4.4,6.2],["Blu di bromotimolo (6,0–7,6)",6.0,7.6],["Fenolftaleina (8,2–10,0)",8.2,10.0]];
+const TYPES=["Acido forte","Acido debole monoprotico","Acido debole poliprotico","Base forte","Base debole"];
+function crossing(f,y,max){const up=f(max)>f(0);let lo=0,hi=max;for(let i=0;i<40;i++){const m=(lo+hi)/2;if((f(m)<y)===up)lo=m;else hi=m}return lo}
+const indicators=(f,e,max)=>IND.filter(([,a,b])=>[a,b].every(y=>Math.abs(crossing(f,y,max)-e)<=0.015*e)).map(x=>x[0]);
+const CUR=[[0,null,"a"],[1,[4.76],"a"],[2,[1.92,6.27],"a"],[3,null,"b"],[4,[9.25],"b"],[1,[3.75],"a"],[2,[2.14,7.20,12.36],"a"],[4,[10.64],"b"],[1,[7.53],"a"],[4,[5.23],"b"]];
+const L6=Array.from({length:30},(_,i)=>{const [type,pKa,kind]=CUR[(i*3)%10],Ct=0.1,Va=20,e=[10,15,20,25][(i+Math.floor(i/10))%4],Ca=Ct*e/Va,ti=kind==="a"?"NaOH":"HCl";
+  const f=curve(pKa,kind,Va,Ca,Ct),two=type===2,max=two?Math.ceil(e*(pKa.length===3?3.4:2.6)/5)*5:Math.ceil(e*1.8/5)*5,last=two?2*e:e,ind=indicators(f,last,max);
+  const qs=[sel("Che cosa è stato titolato?",TYPES,TYPES[type],"Guarda il pH iniziale, la zona tampone, il numero di salti e il pH al punto equivalente."),
+   num("Concentrazione del campione (mol/L), dal volume "+(two?"del primo ":"al ")+"punto equivalente",Ca,Ca*0.04,"Leggi il volume al salto di pH e applica la stechiometria.")];
+  if(ind.length)qs.push({label:"Un indicatore adatto per il "+(two?"secondo ":"")+"punto equivalente",opts:IND.map(x=>x[0]),val:ind[0],any:ind,hint:"L'intervallo di viraggio deve cadere nel salto di pH."});
+  return {text:"Osserva la curva: 20,00 mL di campione sono titolati con "+ti+" 0,1000 M.",curve:{f,max,y:[0,14],yl:"pH",always:true},qs}});
+const L=[{name:"1. Concentrazione",ex:L1},{name:"2. Forte + forte",ex:L2},{name:"3. Deboli",ex:L3},{name:"4. Poliprotici",ex:L4},{name:"5. Redox",ex:L5},{name:"6. Curve",ex:L6}];
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+const fmt=(x,t)=>t<0.005?Number(x.toPrecision(3)).toString().replace(".",","):it(x,2);
+function draw(c){const W=600,H=360,a=52,b=14,t=26,d=52,x=v=>a+v/c.max*(W-a-b),y=v=>t+(c.y[1]-v)/(c.y[1]-c.y[0])*(H-t-d);
+  let p="",s="",m=c.min||0;for(let i=0;i<=600;i++){const v=m+(c.max-m)*i/600,u=c.f(v);if(isFinite(u))p+=(p?"L":"M")+x(v).toFixed(1)+" "+y(u).toFixed(1)}
+  const step=c.y[1]>2?2:0.2;for(let u=c.y[0];u<=c.y[1]+1e-9;u+=step)s+=`<path d="M${a} ${y(u)}H${W-b}" stroke="var(--line)"/><text x="${a-6}" y="${y(u)+4}" text-anchor="end">${step<1?it(u,1):u}</text>`;
+  const gap=c.max>60?10:5;for(let v=0;v<=c.max;v+=gap)s+=`<path d="M${x(v)} ${t}V${H-d}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${x(v)}" y="${H-30}" text-anchor="middle">${v}</text>`;
+  $("plot").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Curva di titolazione">${s}<path d="${p}" fill="none" stroke="var(--acc)" stroke-width="3"/><text x="${W/2}" y="${H-4}" text-anchor="middle">V titolante (mL)</text><text x="4" y="12">${c.yl}</text></svg>`;
+  $("plot").hidden=false}
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;
+  $("text").textContent=e.text;$("plot").hidden=true;
+  // the curve to be read goes above the questions
+  const before=e.curve&&e.curve.always?$("qs"):null;if(before)$("qs").before($("plot"));else $("go").after($("plot"));
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><label for="q${k}">${q.label}</label>${q.opts?`<select id="q${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" inputmode="decimal" autocomplete="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("");
+  if(before)draw(e.curve)}
+function check(){const e=L[cur].ex[n];let all=true;e.qs.forEach((q,k)=>{const s=$("q"+k).value.trim(),f=$("f"+k);let ok=false,msg;
+  if(q.opts){ok=(q.any||[q.val]).includes(s);msg=ok?"Corretto."+(q.any&&q.any.length>1?" Vanno bene anche: "+q.any.filter(o=>o!==s).join("; ")+".":""):q.hint}
+  else{const v=Number(s.replace(",",".").replace("−","-"));
+    if(!s||!isFinite(v))msg="Inserisci un numero.";
+    else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=q.tol);
+      msg=ok?"Corretto (valore calcolato: "+(q.label.includes("cifre")||q.label.startsWith("Concentrazione")?Number(q.val.toPrecision(3)).toString().replace(".",","):it(q.val,2))+").":tr?tr[1]:q.hint}}
+  f.textContent=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no");all=all&&ok});
+  if(all&&e.curve)draw(e.curve)}
+L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));
+$("go").onclick=check;load(0,0);
+}
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
