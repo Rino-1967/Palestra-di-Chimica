@@ -6,6 +6,7 @@ Browser-based exercises for general chemistry students. The user interface is in
 
 - `index.html`: start page.
 - `lewis.html`: Lewis structures. Students pick elements from the periodic table, draw atoms, bonds, lone pairs and formal charges, and receive an automatic check, a VSEPR question and a 3D model.
+- `nomenclatura.html`: inorganic nomenclature, in six levels of 30 exercises each, from name to formula and back: binary compounds and hydrides, oxides, hydroxides and hydrohalic acids, oxoacids, salts, mixed. Includes a periodic table of common oxidation numbers.
 - `reazioni.html`: balancing reactions, in five levels: molecular (21), ionic (21), guided redox with half-reactions (27), free-writing redox (the same 27), spontaneous direction from standard reduction potentials (27).
 - `tamponi.html`: buffer solutions, in six levels of 30 exercises each: recognising buffers, pH, additions of strong acid or base, preparation, buffer capacity, polyprotic systems. Answers are accepted within ±0.05 pH units.
 
@@ -15,6 +16,7 @@ Browser-based exercises for general chemistry students. The user interface is in
 - Redox reactions are balanced with the half-reaction method, in acidic or basic solution.
 - Standard potentials refer to 25 °C, 1 M, 1 bar; they give the spontaneous direction, not the rate.
 - Buffer pH values are computed from the charge balance using concentrations, not activities.
+- Nomenclature answers accept traditional, Stock and, where usual, prefix names (in Italian).
 - No data are collected or stored.
 
 ## Use

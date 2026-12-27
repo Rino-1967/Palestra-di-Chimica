@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palestra di nomenclatura</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:12px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+.scroll{overflow-x:auto}.grid{display:grid;grid-template-columns:repeat(18,minmax(31px,1fr));gap:2px;min-width:592px}
+.el{border:1px solid var(--line);border-radius:4px;text-align:center;padding:2px 0;line-height:1.15}.el b{display:block;font-size:.85rem}.el small{font-size:.66rem}
+.me{background:#3b82c422}.sm{background:#d9a40033}.nm{background:#d6487e26}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a>
+<h1>Palestra di nomenclatura</h1>
+<div id="lv"></div>
+<p style="margin:0 0 10px"><button id="ptb" aria-expanded="false" aria-controls="pt">Tavola periodica</button></p>
+<div class="card" id="pt" hidden></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+"use strict";
+// ---------- data ----------
+// metals: symbol: [name, {charge:[adjective, adjective_fem]}]
+const M={Li:["litio",{1:0}],Na:["sodio",{1:0}],K:["potassio",{1:0}],Ag:["argento",{1:0}],Mg:["magnesio",{2:0}],Ca:["calcio",{2:0}],Sr:["stronzio",{2:0}],Ba:["bario",{2:0}],Zn:["zinco",{2:0}],Al:["alluminio",{3:0}],NH4:["ammonio",{1:0}],
+Fe:["ferro",{2:"ferros",3:"ferric"}],Cu:["rame",{1:"ramos",2:"ramic"}],Sn:["stagno",{2:"stannos",4:"stannic"}],Pb:["piombo",{2:"piombos",4:"piombic"}],Hg:["mercurio",{1:"mercuros",2:"mercuric"}],Co:["cobalto",{2:"cobaltos",3:"cobaltic"}],Cr:["cromo",{2:"cromos",3:"cromic"}],Mn:["manganese",{2:"manganos",3:"manganic"}],Au:["oro",{1:"auros",3:"auric"}],Ni:["nichel",{2:0}]};
+const ROM=["","I","II","III","IV","V","VI","VII"];
+const PRE=["","mono","di","tri","tetra","penta","esa","epta"];
+const variable=s=>Object.keys(M[s][1]).length>1;
+// adjective forms: -oso/-ico (masc.), -osa/-ica (fem.)
+function adj(s,c,fem){const r=M[s][1][c];if(!r)return[];const a=r+(r.endsWith("os")?"":"")+(fem?(r.endsWith("os")?"a":"a"):"o");const out=[a];if(s=="Cu"){out.push(a.replace("ramos","rameos").replace("ramic","rameic"));out.reverse()}return out}
+function metalPhrases(s,c,fem){ // possible endings after the anion name
+ const n=M[s][0],o=[];
+ if(variable(s)){adj(s,c,fem).forEach(a=>o.push(" "+a));o.push(" di "+n+"("+ROM[c]+")")}
+ else{o.push(" di "+n);o.push(" di "+n+"("+ROM[c]+")")}
+ return o}
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const group=(x,n,poly)=>n==1?x:(poly?"("+x+")":x)+n;
+function ionic(cat,c,an,q,poly){const g=gcd(c,q),a=q/g,b=c/g;return{f:group(cat,a,cat=="NH4")+group(an,b,poly),a,b}}
+function prefixNames(anion,s,a,b){ // anion = e.g. "cloruro"
+ const n=M[s][0],o=[],cat=(a>1?PRE[a]+n:n);
+ if(b>1)o.push(PRE[b]+anion+" di "+cat);
+ else{o.push("mono"+anion+" di "+cat);if(a>1)o.push(anion+" di "+cat)}
+ return o}
+const oxide=k=>({1:"monossido",4:"tetrossido",5:"pentossido",7:"eptossido"}[k]||PRE[k]+"ossido");
+// ---------- builders: {f, names[], note?, cls?} ----------
+function binary(s,c,el,anion,q){const x=ionic(s,c,el,q,false);
+ const names=metalPhrases(s,c,false).map(p=>anion+p).concat(prefixNames(anion,s,x.a,x.b));return{f:x.f,names,s,c}}
+const hal=[["F","fluoruro",1],["Cl","cloruro",1],["Br","bromuro",1],["I","ioduro",1],["S","solfuro",2]];
+const H=a=>binary(a[0],a[1],...hal.find(h=>h[0]==a[2]));
+const hyd=(s,c)=>{const n=M[s][0];return{f:s+(c>1?"H"+c:"H"),names:["idruro di "+n,(c>1?PRE[c]:"mono")+"idruro di "+n,"idruro di "+n+"("+ROM[c]+")"],s,c}};
+const mol=(f,...names)=>({f,names});
+const L1=[["Na",1,"Cl"],["K",1,"Br"],["Ca",2,"F"],["Mg",2,"Cl"],["Al",3,"S"],["Na",1,"S"],["Ag",1,"I"],["Zn",2,"S"],["Ba",2,"Br"],["Li",1,"F"],["Fe",2,"Cl"],["Fe",3,"Cl"],["Cu",1,"Cl"],["Cu",2,"Br"],["Sn",2,"Cl"],["Pb",4,"S"],["Hg",2,"I"],["Co",3,"S"],["Al",3,"Cl"],["Au",3,"Cl"]].map(H)
+ .concat([hyd("Li",1),hyd("Na",1),hyd("Ca",2),hyd("Mg",2),hyd("Al",3),
+ mol("NH3","ammoniaca","triidruro di azoto"),mol("PH3","fosfina","triidruro di fosforo"),mol("AsH3","arsina","triidruro di arsenico"),mol("CH4","metano","tetraidruro di carbonio"),mol("SiH4","silano","tetraidruro di silicio")]);
+// oxides: class b=basic a=acidic an=amphoteric n=neutral
+function mox(s,c,cls){const x=ionic(s,c,"O",2,false),n=M[s][0];
+ const names=metalPhrases(s,c,false).map(p=>"ossido"+p);const cat=x.a>1?PRE[x.a]+n:n;
+ names.push(oxide(x.b)+" di "+cat);if(x.b==1&&x.a>1)names.push("ossido di "+cat);
+ return{f:x.f,names,cls,s,c}}
+function nox(f,el,elName,ox,anidride,cls){const m=f.match(/^[A-Z][a-z]?(\d*)O(\d*)$/),a=+m[1]||1,b=+m[2]||1;
+ const cat=a>1?PRE[a]+elName:elName,names=[];
+ if(anidride)anidride.split("|").forEach(x=>names.push("anidride "+x));
+ names.push("ossido di "+elName+"("+ROM[ox]+")",oxide(b)+" di "+cat);if(b==1)names.push("ossido di "+cat);
+ return{f,names,cls,el,c:ox}}
+const CO=nox("CO","C","carbonio",2,"","n");CO.names.unshift("monossido di carbonio");CO.names=[...new Set(CO.names)];
+const N2O=nox("N2O","N","azoto",1,"","n");N2O.names.push("protossido di azoto");
+const L2=[mox("Na",1,"b"),mox("K",1,"b"),mox("Ca",2,"b"),mox("Mg",2,"b"),mox("Ba",2,"b"),mox("Al",3,"an"),mox("Zn",2,"an"),mox("Fe",2,"b"),mox("Fe",3,"b"),mox("Cu",1,"b"),mox("Cu",2,"b"),mox("Pb",4,"an"),mox("Sn",2,"an"),mox("Hg",2,"b"),
+ nox("CO2","C","carbonio",4,"carbonica","a"),CO,nox("SO2","S","zolfo",4,"solforosa","a"),nox("SO3","S","zolfo",6,"solforica","a"),nox("N2O3","N","azoto",3,"nitrosa","a"),nox("N2O5","N","azoto",5,"nitrica","a"),nox("NO","N","azoto",2,"","n"),N2O,
+ nox("P2O3","P","fosforo",3,"fosforosa","a"),nox("P2O5","P","fosforo",5,"fosforica","a"),nox("Cl2O","Cl","cloro",1,"ipoclorosa","a"),nox("Cl2O3","Cl","cloro",3,"clorosa","a"),nox("Cl2O5","Cl","cloro",5,"clorica","a"),nox("Cl2O7","Cl","cloro",7,"perclorica","a"),nox("SiO2","Si","silicio",4,"silicica","a"),nox("Mn2O7","Mn","manganese",7,"permanganica","a")];
+function hydrox(s,c){const n=M[s][0],f=s+(c>1?"(OH)"+c:"OH");
+ const names=metalPhrases(s,c,false).map(p=>"idrossido"+p);names.push((c>1?PRE[c]:"mono")+"idrossido di "+n);return{f,names,s,c}}
+const hx=(f,acid,sys)=>({f:f+"(aq)",names:["acido "+acid].concat(sys?[sys]:[])});
+const L3=[hx("HF","fluoridrico"),hx("HCl","cloridrico"),hx("HBr","bromidrico"),hx("HI","iodidrico"),hx("H2S","solfidrico"),hx("HCN","cianidrico")]
+ .concat([["Na",1],["K",1],["Li",1],["Ca",2],["Mg",2],["Ba",2],["Sr",2],["Al",3],["Zn",2],["Fe",2],["Fe",3],["Cu",1],["Cu",2],["Sn",2],["Sn",4],["Pb",2],["Pb",4],["Cr",3],["Co",2],["Ni",2],["Hg",2],["Au",3],["Mn",2],["Co",3]].map(a=>hydrox(...a)));
+// oxoacids
+const oxo={1:"osso",2:"diosso",3:"triosso",4:"tetraosso"};
+function acid(f,name,oldRoot,ox,...extra){const names=["acido "+name].concat(extra.map(e=>"acido "+e));
+ if(oldRoot){const n=+(f.match(/O(\d*)$/)[1]||1);names.push("acido "+oxo[n]+oldRoot+"("+ROM[ox]+")")}return{f,names,c:ox}}
+const L4=[acid("H2CO3","carbonico","carbonico",4),acid("HNO2","nitroso","nitrico",3),acid("HNO3","nitrico","nitrico",5),acid("H2SO3","solforoso","solforico",4),acid("H2SO4","solforico","solforico",6),
+ acid("HClO","ipocloroso","clorico",1),acid("HClO2","cloroso","clorico",3),acid("HClO3","clorico","clorico",5),acid("HClO4","perclorico","clorico",7),
+ acid("HBrO","ipobromoso","bromico",1),acid("HBrO2","bromoso","bromico",3),acid("HBrO3","bromico","bromico",5),acid("HBrO4","perbromico","bromico",7),
+ acid("HIO","ipoiodoso","iodico",1),acid("HIO3","iodico","iodico",5),acid("HIO4","periodico","iodico",7),
+ acid("H3PO4","fosforico","fosforico",5,"ortofosforico"),acid("H3PO3","fosforoso",null,3,"ortofosforoso"),acid("HPO3","metafosforico",null,5),acid("H4P2O7","pirofosforico",null,5,"difosforico"),
+ acid("H3BO3","borico",null,3,"ortoborico"),acid("H2SiO3","metasilicico",null,4,"silicico"),acid("H2SeO3","selenioso",null,4),acid("H2SeO4","selenico",null,6),acid("H3AsO3","arsenioso",null,3),acid("H3AsO4","arsenico",null,5),
+ acid("H2CrO4","cromico",null,6),acid("H2Cr2O7","dicromico",null,6,"bicromico"),acid("HMnO4","permanganico",null,7),acid("H2MnO4","manganico",null,6)];
+// oxyanions: [formula, charge, names[], stock name]
+const A={ClO:["ClO",1,["ipoclorito"],"ossoclorato(I)"],ClO2:["ClO2",1,["clorito"],"diossoclorato(III)"],ClO3:["ClO3",1,["clorato"],"triossoclorato(V)"],ClO4:["ClO4",1,["perclorato"],"tetraossoclorato(VII)"],
+NO2:["NO2",1,["nitrito"],"diossonitrato(III)"],NO3:["NO3",1,["nitrato"],"triossonitrato(V)"],SO3:["SO3",2,["solfito"],"triossosolfato(IV)"],SO4:["SO4",2,["solfato"],"tetraossosolfato(VI)"],CO3:["CO3",2,["carbonato"],"triossocarbonato(IV)"],PO4:["PO4",3,["fosfato","ortofosfato"],"tetraossofosfato(V)"],
+CrO4:["CrO4",2,["cromato"]],Cr2O7:["Cr2O7",2,["dicromato","bicromato"]],MnO4:["MnO4",1,["permanganato"]],CN:["CN",1,["cianuro"]],
+HCO3:["HCO3",1,["idrogenocarbonato","bicarbonato","carbonato acido","carbonato monoacido"]],HSO4:["HSO4",1,["idrogenosolfato","bisolfato","solfato acido","solfato monoacido"]],HSO3:["HSO3",1,["idrogenosolfito","bisolfito","solfito acido","solfito monoacido"]],HS:["HS",1,["idrogenosolfuro","bisolfuro","solfuro acido"]],
+HPO4:["HPO4",2,["idrogenofosfato","monoidrogenofosfato","fosfato monoacido"]],H2PO4:["H2PO4",1,["diidrogenofosfato","fosfato biacido","fosfato diacido"]]};
+function salt(s,c,k){const [an,q,an_names,stock]=A[k],x=ionic(s,c,an,q,true),names=[];
+ an_names.forEach(a=>{const w=a.split(" ");
+  metalPhrases(s,c,false).forEach(p=>names.push(a+p));
+  if(w.length==2&&variable(s))adj(s,c,false).forEach(m=>names.push(w[0]+" "+m+" "+w[1]));
+  if(w.length==2){names.push(w[0]+" di "+M[s][0]+" "+w[1]);if(variable(s))names.push(w[0]+" di "+M[s][0]+"("+ROM[c]+") "+w[1])}});
+ if(stock)metalPhrases(s,c,false).filter(p=>p.startsWith(" di ")).forEach(p=>names.push(stock+p));
+ return{f:x.f,names,s,c}}
+function basic(s,c,oh,an,anName,cnt){ // cation(OH)oh an cnt
+ const a=hal.find(h=>h[0]==an),q=a?1:A[an][1];
+ const ohs="(OH)"+(oh>1?oh:""),ohf=ohs;
+ const anp=cnt>1?(an.length>2||an=="NO3"?"("+an+")"+cnt:an+cnt):an;
+ const f=s+ohf+anp,alt=[s+anp+ohf];if(oh==1)alt.push(s+"OH"+anp,s+anp+"OH");
+ const names=[],pre=oh>1?"diidrossi":"idrossi",deg=oh>1?"bibasico":"monobasico";
+ metalPhrases(s,c,false).forEach(p=>names.push(pre+anName+p,anName+" "+deg+p,anName+" basico"+p));
+ if(variable(s))adj(s,c,false).forEach(m=>names.push(anName+" "+m+" "+deg,anName+" "+m+" basico",anName+" basico "+m,anName+" "+deg+" "+m));
+ names.push(anName+" "+deg+" di "+M[s][0]);
+ if(variable(s))names.push(anName+" "+deg+" di "+M[s][0]+"("+ROM[c]+")");
+ return{f,alt,names,s,c}}
+const L5=[["Na",1,"SO4"],["K",1,"NO3"],["Ca",2,"CO3"],["Na",1,"PO4"],["K",1,"SO3"],["Cu",2,"NO3"],["Al",3,"SO4"],["Fe",3,"PO4"],["Na",1,"ClO4"],["Ba",2,"ClO3"],["Na",1,"ClO"],["Na",1,"NO2"],["Ca",2,"PO4"],["Fe",2,"SO4"],["Fe",3,"SO4"]].map(a=>salt(...a))
+ .concat([["Na",1,"HCO3"],["Na",1,"HSO4"],["K",1,"H2PO4"],["Na",1,"HSO3"],["Ca",2,"H2PO4"],["Mg",2,"HCO3"],["K",1,"HPO4"],["Ca",2,"HPO4"],["Na",1,"HS"]].map(a=>salt(...a)))
+ .concat([basic("Mg",2,1,"Cl","cloruro",1),basic("Ca",2,1,"Cl","cloruro",1),basic("Fe",3,2,"Cl","cloruro",1),basic("Fe",3,1,"SO4","solfato",1),basic("Al",3,1,"SO4","solfato",1),basic("Cu",2,1,"NO3","nitrato",1)]);
+// mixed, with the system imposed
+const mix=[["K",1,"CrO4"],["K",1,"Cr2O7"],["K",1,"MnO4"],["NH4",1,"SO4"],["NH4",1,"NO3"],["NH4",1,"ClO4"],["NH4",1,"PO4"],["NH4",1,"CO3"],["Ag",1,"CrO4"],["Na",1,"CN"],["Ba",2,"MnO4"],["Fe",2,"NO3"],["Fe",3,"NO3"],["Cu",1,"SO4"],["Cu",2,"SO4"],["Sn",4,"SO4"],["Pb",2,"CrO4"],["Co",2,"CO3"],["Cr",3,"SO4"],["Hg",2,"ClO3"],["Fe",2,"HCO3"],["NH4",1,"H2PO4"]].map(a=>salt(...a));
+mix.push(H(["Fe",3,"S"]),H(["Cu",1,"S"]),hydrox("Fe",2),mox("Cr",3,""),mox("Mn",2,""),mox("Pb",2,""),hydrox("Au",1),mox("Sn",4,""));
+const L6=mix.map((e,i)=>{if(!variable(e.s))return e;
+ const trad=adj(e.s,e.c,false)[0],stock="("+ROM[e.c]+")";const useTrad=i%4<2;
+ const only=e.names.filter(n=>useTrad?adj(e.s,e.c,false).some(a=>n.split(" ").includes(a)):n.includes(stock)&&!/oss[oa]/.test(n.replace("ossido","").replace("idrossido","")));
+ return Object.assign({},e,{names:only,all:e.names,sys:useTrad?"nome tradizionale (-oso/-ico)":"nome con il numero di ossidazione"})});
+// ---------- normalisation ----------
+function norm(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g,"").replace(/-/g,"").replace(/\s+/g," ").trim()
+ .replace(/\s*\(\s*/g,"(").replace(/\s*\)/g,")").replace(/\)(?=[a-z])/g,") ")
+ .replace(/biossido/g,"diossido").replace(/(mon|tetr|pent|ept)[oa]?ossido/g,(m,p)=>p+"ossido").replace(/(tri|di)ossido/g,"$1ossido")
+ .replace(/triidr/g,"tridr").replace(/diidr/g,"didr").replace(/tetraidr/g,"tetridr").replace(/monoidr/g,"monidr").replace(/tetra?osso/g,"tetrosso")}
+const fnorm=s=>s.replace(/[₀-₉]/g,d=>"₀₁₂₃₄₅₆₇₈₉".indexOf(d)).replace(/\s+/g,"").replace(/\(aq\)$/i,"");
+function atoms(f){const st=[{}],re=/([A-Z][a-z]?|\(|\))(\d*)/g;let m,len=0;
+ while(m=re.exec(f)){len+=m[0].length;if(m[1]=="(")st.push({});else if(m[1]==")"){if(st.length<2)return null;const g=st.pop(),t=st[st.length-1];for(const k in g)t[k]=(t[k]||0)+g[k]*(+m[2]||1)}else{const t=st[st.length-1];t[m[1]]=(t[m[1]]||0)+(+m[2]||1)}}
+ return st.length==1&&len==f.length?JSON.stringify(Object.entries(st[0]).sort()):null}
+const sub=f=>f.replace(/(?<=[A-Za-z)])\d+/g,"<sub>$&</sub>");
+// ---------- levels ----------
+const LV=[{name:"1. Binari e idruri",d:L1,hint:"Nei composti binari l'elemento più elettronegativo prende il suffisso -uro. Controlla il numero di ossidazione del metallo."},
+{name:"2. Ossidi",d:L2,hint:"Ricava il numero di ossidazione dall'ossigeno (−2). Metalli: ossido; non metalli: anidride o prefissi."},
+{name:"3. Idrossidi e idracidi",d:L3,hint:"Idrossidi: tanti gruppi OH quanto il numero di ossidazione del metallo. Idracidi in acqua: acido ...idrico."},
+{name:"4. Ossiacidi",d:L4,hint:"Ricava il numero di ossidazione dell'elemento centrale, poi scegli ipo-…-oso, -oso, -ico, per-…-ico."},
+{name:"5. Sali",d:L5,hint:"Riconosci l'anione e la sua carica, poi rendi neutro il composto. Acido in -oso → sale in -ito; acido in -ico → sale in -ato."},
+{name:"6. Misto",d:L6,hint:"Riconosci prima gli ioni e le loro cariche."}];
+const CLS={b:"basico",a:"acido",an:"anfotero",n:"neutro"};
+const toName=i=>i%2==0;
+const FIXED=new RegExp("("+Object.keys(M).filter(k=>!variable(k)).map(k=>M[k][0]).join("|")+")\\(");
+const $=id=>document.getElementById(id);
+let cur=0,n=0;
+function show(){const L=LV[cur],e=L.d[n],t=toName(n);
+ [...$("lv").children].forEach((b,i)=>b.className=i==cur?"on":"");$("ex").value=n;
+ $("text").innerHTML=t?"Dai il nome a <b>"+sub(e.f)+"</b>"+(e.sys?" usando il <b>"+e.sys+"</b>.":"."):"Scrivi la formula di: <b>"+e.names[0]+"</b>.";
+ let h='<div class="q card"><label for="a">'+(t?"Nome":"Formula")+'</label><input id="a" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="width:100%;box-sizing:border-box"><div class="f" id="fa"></div>'+(t?"":'<div class="f">Scrivi i pedici come numeri normali, per esempio Ca(OH)2.</div>')+"</div>";
+ if(cur==1&&e.cls)h+='<div class="q card"><label for="c">Questo ossido è</label><select id="c"><option value="">scegli…</option>'+Object.entries(CLS).map(([k,v])=>"<option value="+k+">"+v+"</option>").join("")+'</select><div class="f" id="fc"></div></div>';
+ $("qs").innerHTML=h;$("a").onkeydown=ev=>{if(ev.key=="Enter")check()}}
+function say(id,ok,msg){$(id).className="f "+(ok?"ok":"no");$(id).innerHTML=(ok?"✓ ":"✗ ")+msg}
+function check(){const L=LV[cur],e=L.d[n],v=$("a").value;
+ if(toName(n)){const u=norm(v),hit=e.names.find(x=>norm(x)==u);
+  if(!u)say("fa",0,"Scrivi una risposta.");
+  else if(hit){const other=(e.all||e.names).filter(x=>norm(x)!=u&&!FIXED.test(x)&&!/osso[a-z]+\(/.test(x)).slice(0,3);say("fa",1,"Corretto."+(other.length?" Si dice anche: "+other.join("; ")+".":""))}
+  else if(e.all&&e.all.some(x=>norm(x)==u))say("fa",0,"Il nome è giusto, ma è richiesto il "+e.sys+".");
+  else say("fa",0,L.hint)}
+ else{const u=fnorm(v),ok=[e.f].concat(e.alt||[]).map(fnorm);
+  if(!u)say("fa",0,"Scrivi una risposta.");
+  else if(ok.includes(u))say("fa",1,"Corretto: "+sub(e.f)+".");
+  else if(ok.some(x=>x.toLowerCase()==u.toLowerCase()))say("fa",0,"Attenzione a maiuscole e minuscole nei simboli.");
+  else if(atoms(u)&&atoms(u)==atoms(fnorm(e.f)))say("fa",0,"Gli atomi sono quelli giusti: riscrivi la formula nel modo convenzionale (ordine e parentesi).");
+  else say("fa",0,L.hint)}
+ if($("c")){const c=$("c").value;say("fc",c==e.cls,(c==e.cls?"Corretto.":"Pensa a come si comporta con acqua, acidi e basi.")+(e.f=="CO"&&c?" Sul piano formale CO è l'anidride dell'acido formico (HCOOH), ma in acqua, in condizioni ordinarie, non dà acidi: si classifica neutro. Con NaOH concentrata, a caldo e sotto pressione, forma formiato di sodio.":""))}}
+LV.forEach((l,i)=>{const b=document.createElement("button");b.textContent=l.name;b.onclick=()=>{cur=i;fill();go(0)};$("lv").appendChild(b)});
+function fill(){$("ex").innerHTML=LV[cur].d.map((_,i)=>"<option value="+i+">Esercizio "+(i+1)+" di "+LV[cur].d.length+"</option>").join("")}
+function go(k){const N=LV[cur].d.length;n=(k+N)%N;show()}
+$("prev").onclick=()=>go(n-1);$("next").onclick=()=>go(n+1);$("ex").onchange=ev=>go(+ev.target.value);
+$("rnd").onclick=()=>go(n+1+Math.floor(Math.random()*(LV[cur].d.length-1)));
+$("go").onclick=check;fill();show();
+// ---------- periodic table: common oxidation numbers ----------
+const PT=[
+"H:+1,−1|||||||||||||||||He:",
+"Li:+1|Be:+2|||||||||||B:+3|C:−4,+2,+4|N:−3,+1,+2,+3,+4,+5|O:−2,−1|F:−1|Ne:",
+"Na:+1|Mg:+2|||||||||||Al:+3|Si:−4,+4|P:−3,+3,+5|S:−2,+4,+6|Cl:−1,+1,+3,+5,+7|Ar:",
+"K:+1|Ca:+2|Sc:+3|Ti:+2,+3,+4|V:+2,+3,+4,+5|Cr:+2,+3,+6|Mn:+2,+3,+4,+6,+7|Fe:+2,+3|Co:+2,+3|Ni:+2,+3|Cu:+1,+2|Zn:+2|Ga:+3|Ge:+2,+4|As:−3,+3,+5|Se:−2,+4,+6|Br:−1,+1,+3,+5,+7|Kr:",
+"Rb:+1|Sr:+2|Y:+3|Zr:+4|Nb:+3,+5|Mo:+4,+6|Tc:+4,+7|Ru:+3,+4|Rh:+3|Pd:+2,+4|Ag:+1|Cd:+2|In:+3|Sn:+2,+4|Sb:−3,+3,+5|Te:−2,+4,+6|I:−1,+1,+5,+7|Xe:",
+"Cs:+1|Ba:+2|La:+3|Hf:+4|Ta:+5|W:+4,+6|Re:+4,+7|Os:+4,+8|Ir:+3,+4|Pt:+2,+4|Au:+1,+3|Hg:+1,+2|Tl:+1,+3|Pb:+2,+4|Bi:+3,+5|Po:+2,+4|At:−1|Rn:"];
+const NONMETAL="H He C N O F Ne P S Cl Ar Se Br Kr I Xe At Rn".split(" "),SEMI="B Si Ge As Sb Te Po".split(" ");
+$("pt").innerHTML='<div class="scroll"><div class="grid">'+PT.map(r=>r.split("|").map(c=>{if(!c)return"<span></span>";const [s,o]=c.split(":");return'<span class="el '+(NONMETAL.includes(s)?"nm":SEMI.includes(s)?"sm":"me")+'"><b>'+s+"</b><small>"+o.split(",").join("<br>")+"</small></span>"}).join("")).join("")+'</div></div><div class="f">Numeri di ossidazione più comuni nei composti (negli elementi è sempre 0). Azzurro: metalli; giallo: semimetalli; rosa: non metalli. Scorri di lato per vederla tutta.</div>';
+$("ptb").onclick=()=>{const h=$("pt").hidden=!$("pt").hidden;$("ptb").setAttribute("aria-expanded",!h);$("ptb").className=h?"":"on"};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
