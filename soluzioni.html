@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soluzioni e proprietà colligative</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+.lab{margin-bottom:6px}.rad{display:flex !important;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer}.q .rad input{width:auto}.ex{display:flex;align-items:center;gap:6px;overflow-x:auto}.fr{display:inline-flex;flex-direction:column;text-align:center}.fr>span:first-child{border-bottom:1px solid var(--fg);padding:0 6px}.fr>span+span{padding:0 6px}sub.sp{font-size:.78em}.sp sub{font-size:.8em}#help{font-size:.85rem;opacity:.75;margin:0 0 10px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a><h1>Soluzioni e proprietà colligative</h1>
+<div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<p id="help">Numeri molto piccoli o grandi: scrivi per esempio 1,8e-5 oppure 1,8x10^-5.</p>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const SUBD="₀₁₂₃₄₅₆₇₈₉", SUPD="⁰¹²³⁴⁵⁶⁷⁸⁹";
+const supn=n=>(n<0?"⁻":"")+[...String(Math.abs(n))].map(c=>SUPD[+c]).join("");
+// three significant figures, scientific notation outside 0.01–9999
+function s3(x){if(x===0)return"0";const a=Math.abs(x);
+  if(a>=0.01&&a<9999.5){return (a>=999.5?String(Math.round(x)):x.toPrecision(3)).replace(".",",")}
+  const [m,e]=x.toExponential(2).split("e");return m.replace(".",",")+"·10"+supn(+e)}
+const r3=x=>Number(x.toPrecision(3));
+function parseNum(s){s=s.trim().replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-");
+  s=s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>"^"+[...m].map(c=>c==="⁻"?"-":SUPD.indexOf(c)).join(""));
+  const m=s.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:(?:[eE]|[x×*·.]10\^?)([+-]?\d+))?$/);
+  if(m)return Number(m[1])*Math.pow(10,m[2]?+m[2]:0);
+  const p=s.match(/^10\^([+-]?\d+)$/);return p?Math.pow(10,+p[1]):NaN}
+const num=(label,v,hint,traps)=>({label:label+" (tre cifre significative)",val:v,tol:Math.abs(v)*0.011,hint,traps:(traps||[]).filter(t=>Math.abs(t[0]-v)>Math.abs(v)*0.022)});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const f2=x=>x.toFixed(2).replace(".",",");
+const d=(x,n=3)=>x.toPrecision(n).replace(".",",");
+const R=0.08206;
+function mix(a,i){const o=a.slice(1);o.splice(i%a.length,0,a[0]);return o}
+function pick(label,right,wrong,i,hint){return sel(label,mix([right,...wrong],i),right,hint)}
+const S={glu:["glucosio","C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>",180.16,1],sac:["saccarosio","C<sub>12</sub>H<sub>22</sub>O<sub>11</sub>",342.30,1],urea:["urea","CO(NH<sub>2</sub>)<sub>2</sub>",60.06,1],eg:["glicole etilenico","C<sub>2</sub>H<sub>6</sub>O<sub>2</sub>",62.07,1],gli:["glicerolo","C<sub>3</sub>H<sub>8</sub>O<sub>3</sub>",92.09,1],
+ nacl:["cloruro di sodio","NaCl",58.44,2],kno3:["nitrato di potassio","KNO<sub>3</sub>",101.10,2],cacl2:["cloruro di calcio","CaCl<sub>2</sub>",110.98,3],mgcl2:["cloruro di magnesio","MgCl<sub>2</sub>",95.21,3],k2so4:["solfato di potassio","K<sub>2</sub>SO<sub>4</sub>",174.26,3],naoh:["idrossido di sodio","NaOH",40.00,2],nano3:["nitrato di sodio","NaNO<sub>3</sub>",84.99,2]};
+const nm=k=>`${S[k][0]} ${S[k][1]} (M = ${d(S[k][2],S[k][2]<100?4:5)} g/mol)`;
+// ---------- 1. concentrations ----------
+const L1=[];
+[["glu",18.0,500],["nacl",5.85,250],["urea",12.0,200],["sac",34.2,400],["kno3",10.1,500],["naoh",4.00,200],["cacl2",22.2,500],["eg",31.0,250],["gli",23.0,500],["nano3",17.0,400]].forEach(([k,g,mL])=>{const n=g/S[k][2];
+ L1.push({text:`Si sciolgono <b>${d(g)} g</b> di ${nm(k)} in acqua fino a un volume di <b>${mL} mL</b> di soluzione.`,qs:[num("Molarità (mol/L)",n/(mL/1000),"Moli di soluto divise per i litri di soluzione.",[[n/mL,"Hai lasciato il volume in mL: convertilo in litri."]])]})});
+[["glu",36.0,250],["nacl",11.7,500],["urea",15.0,250],["sac",68.5,500],["eg",62.0,800],["kno3",20.2,400],["gli",18.4,400],["mgcl2",9.52,200]].forEach(([k,g,w])=>{const n=g/S[k][2],nw=w/18.015;
+ L1.push({text:`Si sciolgono <b>${d(g)} g</b> di ${nm(k)} in <b>${w} g di acqua</b> (M = 18,015 g/mol).`,qs:[num("Molalità (mol/kg)",n/(w/1000),"Moli di soluto divise per i chilogrammi di solvente (non di soluzione).",[[n/((w+g)/1000),"Hai usato la massa della soluzione: la molalità usa la massa del solvente."]]),num("Frazione molare del soluto (senza dissociazione: unità di formula)",n/(n+nw),"x = moli di soluto / moli totali.",[[n/nw,"Al denominatore vanno le moli totali, soluto compreso."]]),num("Percentuale in massa (% m/m)",100*g/(g+w),"100 × massa di soluto / massa di soluzione.",[[100*g/w,"Al denominatore va la massa della soluzione, non del solvente."]])]})});
+[["HCl",36.46,37.0,1.19],["H<sub>2</sub>SO<sub>4</sub>",98.08,96.0,1.84],["HNO<sub>3</sub>",63.01,65.0,1.39],["NH<sub>3</sub>",17.03,28.0,0.900],["H<sub>3</sub>PO<sub>4</sub>",97.99,85.0,1.69],["NaOH",40.00,50.0,1.53],["CH<sub>3</sub>COOH",60.05,99.5,1.05],["HClO<sub>4</sub>",100.46,70.0,1.67]].forEach(([f,M,p,rho])=>{const c=rho*1000*p/100/M;
+ L1.push({text:`Una soluzione commerciale di <b>${f}</b> (M = ${M.toFixed(2).replace(".",",")} g/mol) è al <b>${d(p)} % m/m</b> e ha densità <b>${d(rho)} g/mL</b>.`,qs:[num("Molarità (mol/L)",c,"Considera 1 L di soluzione: massa = densità × 1000 mL; il soluto è la percentuale di quella massa.",[[c/rho,"Hai dimenticato la densità."]]),num("Molalità (mol/kg)",(p/M)/((100-p)/1000),"Considera 100 g di soluzione: il solvente è 100 − % in grammi.",[[(p/M)/0.1,"La massa del solvente non è 100 g: togli il soluto."]])]})});
+[["NO<sub>3</sub><sup>−</sup>",62.00,45.0],["Ca<sup>2+</sup>",40.08,80.0],["K<sup>+</sup>",39.10,12.0],["Na<sup>+</sup>",22.99,115],["SO<sub>4</sub><sup>2−</sup>",96.06,250],["Mg<sup>2+</sup>",24.31,30.0]].forEach(([f,M,c])=>L1.push({text:`Un'acqua contiene <b>${d(c)} mg/L</b> di ${f} (M = ${M.toFixed(2).replace(".",",")} g/mol).`,qs:[num("Concentrazione (mol/L)",c/1000/M,"Trasforma i mg in g, poi in moli.",[[c/M,"Stai lasciando i milligrammi: il risultato è in mmol/L."]])]}));
+// ---------- 2. dilutions and mixing ----------
+const L2=[];
+[[12.0,0.600,500],[18.0,1.50,250],[2.00,0.250,400],[6.00,0.500,600],[1.00,0.100,250],[5.00,0.200,500],[15.0,3.00,200],[0.500,0.0200,100],[10.0,2.50,800],[14.0,0.700,300]].forEach(([c1,c2,V2])=>L2.push({text:`Devi preparare <b>${V2} mL</b> di una soluzione <b>${d(c2)} M</b> partendo da una soluzione madre <b>${d(c1)} M</b>.`,qs:[num("Volume di soluzione madre da prelevare (mL)",c2*V2/c1,"Le moli di soluto non cambiano: c₁V₁ = c₂V₂.",[[c1*V2/c2,"Hai invertito le due concentrazioni."]])]}));
+[[25.0,2.00,250],[10.0,6.00,500],[50.0,0.400,200],[5.00,12.0,1000],[20.0,1.50,100],[15.0,0.800,300],[40.0,0.250,500]].forEach(([V1,c1,V2])=>L2.push({text:`Si diluiscono <b>${d(V1)} mL</b> di soluzione <b>${d(c1)} M</b> fino a <b>${V2} mL</b>.`,qs:[num("Concentrazione finale (mol/L)",c1*V1/V2,"c₂ = c₁V₁/V₂.")]}));
+[[100,0.200,300,0.600],[250,1.00,250,0.500],[150,0.400,350,0.100],[200,2.00,600,0.400],[120,0.500,180,1.50],[400,0.150,100,0.900],[300,0.800,200,0.300],[500,0.100,250,0.400]].forEach(([V1,c1,V2,c2])=>L2.push({text:`Si mescolano <b>${V1} mL</b> di una soluzione <b>${d(c1)} M</b> e <b>${V2} mL</b> di una soluzione <b>${d(c2)} M</b> dello stesso soluto (volumi additivi).`,qs:[num("Concentrazione finale (mol/L)",(V1*c1+V2*c2)/(V1+V2),"Somma le moli e dividi per il volume totale.",[[(c1+c2)/2,"È la media aritmetica: devi pesare sui volumi."]])]}));
+[["cacl2",0.150,"Cl<sup>−</sup>",2],["k2so4",0.200,"K<sup>+</sup>",2],["mgcl2",0.0500,"Cl<sup>−</sup>",2],["nacl",0.350,"Na<sup>+</sup>",1],["k2so4",0.120,"SO<sub>4</sub><sup>2−</sup>",1],["cacl2",0.400,"Ca<sup>2+</sup>",1]].forEach(([k,c,ion,nu])=>L2.push({text:`Una soluzione è <b>${d(c)} M</b> in ${S[k][1]}, completamente dissociato.`,qs:[num(`Concentrazione di ${ion} (mol/L)`,c*nu,"Moltiplica per il numero di ioni di quel tipo nella formula.")]}));
+// ---------- 3. Henry ----------
+const KH={O2:["O<sub>2</sub>",1.26e-3,32.00],CO2:["CO<sub>2</sub>",3.36e-2,44.01],N2:["N<sub>2</sub>",6.40e-4,28.02],CH4:["CH<sub>4</sub>",1.40e-3,16.04],Ar:["Ar",1.40e-3,39.95]};
+const L3=[];const sc=x=>{const [m,e]=x.toExponential(2).split("e");return m.replace(".",",")+"·10"+supn(+e)};
+[["O2",0.209],["O2",1.00],["O2",0.500],["CO2",4.20e-4],["CO2",0.0100],["CO2",2.50],["N2",0.781],["N2",3.20],["CH4",0.150],["CH4",2.00],["Ar",0.500],["Ar",1.50]].forEach(([g,P])=>{const [f,k,M]=KH[g],c=k*P;
+ L3.push({text:`A 25 °C la costante di Henry di ${f} è <b>k<sub>H</sub> = ${sc(k)} mol L<sup>−1</sup> atm<sup>−1</sup></b>. La pressione parziale del gas è <b>${P<0.001?sc(P):d(P)} atm</b>; M = ${M.toFixed(2).replace(".",",")} g/mol.`,qs:[num("Concentrazione del gas disciolto (mol/L)",c,"Legge di Henry: c = k<sub>H</sub>·P.",[[P/k,"c = k<sub>H</sub>·P, non P/k<sub>H</sub>."]]),num("La stessa in mg/L",c*M*1000,"Moli × massa molare = grammi; poi × 1000.")]})});
+[["O2",2.60e-4],["CO2",0.0850],["N2",5.00e-4],["CH4",1.10e-3],["O2",6.30e-4],["CO2",1.50e-3]].forEach(([g,c])=>{const [f,k]=KH[g];L3.push({text:`Quale pressione parziale di ${f} serve, a 25 °C, per avere in acqua una concentrazione <b>${sc(c)} mol/L</b>? (k<sub>H</sub> = ${sc(k)} mol L<sup>−1</sup> atm<sup>−1</sup>)`,qs:[num("Pressione parziale (atm)",c/k,"P = c/k<sub>H</sub>.")]})});
+[[4.00,0.209],[2.50,0.209],[10.0,0.781]].forEach(([Pt,x],i)=>{const g=i<2?"O2":"N2",[f,k]=KH[g];L3.push({text:`L'aria contiene ${f} con frazione molare <b>${d(x)}</b>. A 25 °C e pressione totale <b>${d(Pt)} atm</b> (k<sub>H</sub> = ${sc(k)} mol L<sup>−1</sup> atm<sup>−1</sup>)…`,qs:[num(`Concentrazione di ${f} disciolto (mol/L)`,k*x*Pt,"Prima la pressione parziale (Dalton), P = x·P<sub>tot</sub>; poi Henry.",[[k*Pt,"In Henry va la pressione parziale, non quella totale."]])]})});
+[["Se la temperatura aumenta, la solubilità della maggior parte dei gas in acqua…","diminuisce",["aumenta","non cambia"]],["Se la pressione parziale di un gas raddoppia, a temperatura costante, la sua concentrazione disciolta…","raddoppia",["si dimezza","non cambia"]],["Per quale gas la semplice legge di Henry descrive peggio la quantità totale disciolta in acqua?","NH<sub>3</sub>",["O<sub>2</sub>","N<sub>2</sub>","Ar"].slice(0,3)]].forEach(([t,r,w],i)=>L3.push({text:t,qs:[sel("Risposta",mix([r.replace("<sub>3</sub>","₃"),...w.map(x=>x.replace("<sub>2</sub>","₂"))],i),r.replace("<sub>3</sub>","₃"),"Pensa alla legge di Henry, alla temperatura e alle reazioni con l'acqua.")]}));
+// ---------- 4. Raoult ----------
+const L4=[];const P0={20:17.54,25:23.76,30:31.82,40:55.34};
+[["glu",36.0,180,25],["urea",12.0,90.0,25],["sac",68.5,200,20],["gli",46.0,180,30],["eg",31.0,100,40],["glu",90.0,250,30],["urea",30.0,150,40],["sac",171,500,25],["gli",18.4,90.0,20],["glu",18.0,100,40]].forEach(([k,g,w,T])=>{const n=g/S[k][2],nw=w/18.015,x=nw/(nw+n),p=x*P0[T];
+ L4.push({text:`A ${T} °C la tensione di vapore dell'acqua pura è <b>${d(P0[T],4)} mmHg</b>. Si sciolgono <b>${d(g)} g</b> di ${nm(k)}, non volatile, in <b>${d(w)} g</b> di acqua (M = 18,015 g/mol).`,qs:[num("Tensione di vapore della soluzione (mmHg)",p,"P = x<sub>solvente</sub>·P°.",[[n/(n+nw)*P0[T],"Hai usato la frazione molare del soluto: serve quella del solvente."]]),num("Abbassamento della tensione di vapore ΔP (mmHg)",P0[T]-p,"ΔP = P° − P = x<sub>soluto</sub>·P°.")]})});
+[[1.00,1.00],[1.00,3.00],[3.00,1.00],[2.00,3.00],[0.500,1.50],[4.00,1.00],[1.20,0.800],[0.750,0.250]].forEach(([nb,nt])=>{const xb=nb/(nb+nt),pb=xb*95.1,pt=(1-xb)*28.4;
+ L4.push({text:`A 25 °C benzene (P° = <b>95,1 mmHg</b>) e toluene (P° = <b>28,4 mmHg</b>) formano una soluzione quasi ideale. Si mescolano <b>${d(nb)} mol</b> di benzene e <b>${d(nt)} mol</b> di toluene.`,qs:[num("Pressione totale di vapore (mmHg)",pb+pt,"P = x<sub>B</sub>P°<sub>B</sub> + x<sub>T</sub>P°<sub>T</sub>."),num("Frazione molare del benzene nel vapore",pb/(pb+pt),"Dalton: y<sub>B</sub> = P<sub>B</sub>/P<sub>tot</sub>.",[[xb,"Questa è la composizione del liquido: il vapore è più ricco del componente più volatile."]])]})});
+[["Un soluto non volatile sciolto in acqua…","abbassa la tensione di vapore",["alza la tensione di vapore","non modifica la tensione di vapore"]],["In una miscela ideale di due liquidi volatili, il vapore è più ricco…","del componente più volatile",["del componente meno volatile","dei due componenti in parti uguali"]]].forEach(([t,r,w],i)=>L4.push({text:t,qs:[pick("Risposta",r,w,i,"Legge di Raoult.")]}));
+// ---------- 5. boiling and freezing ----------
+const L5=[];const two=()=>"";
+const solv="Per l'acqua: K<sub>cr</sub> = 1,86 °C·kg/mol, K<sub>eb</sub> = 0,512 °C·kg/mol.";
+[["glu",18.0,100],["urea",6.00,250],["sac",85.5,500],["eg",124,1000],["gli",46.0,500],["nacl",5.85,500],["cacl2",11.1,500],["k2so4",8.71,250],["kno3",10.1,400],["mgcl2",4.76,200],["eg",310,2000],["nacl",29.2,1000]].forEach(([k,g,w])=>{const i=S[k][3],m=g/S[k][2]/(w/1000),dc=i*1.86*m,de=i*0.512*m;
+ L5.push({text:`Si sciolgono <b>${d(g)} g</b> di ${nm(k)} in <b>${w>=1000?w:d(w)} g di acqua</b>. ${i>1?"Considera dissociazione completa e comportamento ideale. ":""}${solv}`,qs:[num("Abbassamento crioscopico ΔT<sub>cr</sub> (°C)",dc,"ΔT = i·K·m.",i>1?[[1.86*m,"Hai dimenticato il coefficiente di van 't Hoff i."]]:[]),num("Innalzamento ebullioscopico ΔT<sub>eb</sub> (°C)",de,"ΔT = i·K·m.",i>1?[[0.512*m,"Hai dimenticato il coefficiente di van 't Hoff i."]]:[])]})});
+[[3.00,50.0,0.620,"a"],[5.00,100,0.517,"b"],[2.50,50.0,0.310,"c"],[9.00,200,0.465,"d"],[4.00,80.0,0.775,"e"]].forEach(([g,w,dT])=>L5.push({text:`<b>${d(g)} g</b> di un soluto non elettrolita, sciolti in <b>${d(w)} g</b> di acqua, abbassano il punto di congelamento di <b>${d(dT)} °C</b> (K<sub>cr</sub> = 1,86 °C·kg/mol).`,qs:[num("Massa molare del soluto (g/mol)",g/((dT/1.86)*w/1000),"Ricava la molalità m = ΔT/K, poi le moli, poi M = grammi/moli.")]}));
+[[1.28,100,0.512],[6.40,250,1.02],[3.20,125,1.02]].forEach(([g,w,dT])=>{L5.push({text:`Il benzene congela a 5,50 °C (K<sub>cr</sub> = 5,12 °C·kg/mol). Si sciolgono <b>${d(g)} g</b> di naftalene C<sub>10</sub>H<sub>8</sub> (M = 128,17 g/mol) in <b>${d(w)} g</b> di benzene.`,qs:[{label:"Temperatura di congelamento della soluzione (°C, due decimali)",val:5.50-5.12*(g/128.17)/(w/1000),tol:0.02,abs:true,hint:"T = 5,50 − K<sub>cr</sub>·m.",traps:[[5.50+5.12*(g/128.17)/(w/1000),"Il punto di congelamento si abbassa."]]}]})});
+[["glu",54.0,200],["urea",18.0,150],["sac",103,300],["eg",93.1,500]].forEach(([k,g,w])=>{const m=g/S[k][2]/(w/1000);L5.push({text:`Si sciolgono <b>${d(g)} g</b> di ${nm(k)} in <b>${d(w)} g di acqua</b>, a 1 atm. ${solv}`,qs:[{label:"Temperatura di ebollizione (°C, due decimali)",val:100+0.512*m,tol:0.02,abs:true,hint:"T = 100,00 + K<sub>eb</sub>·m.",traps:[]},{label:"Temperatura di congelamento (°C, due decimali, con il segno)",val:-1.86*m,tol:0.02,abs:true,hint:"T = 0,00 − K<sub>cr</sub>·m.",traps:[[1.86*m,"Manca il segno meno: la soluzione congela sotto 0 °C."]]}]})});
+// ---------- 6. osmotic pressure ----------
+const L6=[];const Rt="(R = 0,08206 L·atm·mol<sup>−1</sup>·K<sup>−1</sup>)";
+[["glu",0.300,37.0],["glu",0.100,25.0],["sac",0.200,20.0],["urea",0.500,25.0],["nacl",0.154,37.0],["cacl2",0.100,25.0],["k2so4",0.0500,20.0],["gli",0.250,30.0],["kno3",0.200,25.0],["mgcl2",0.0800,15.0]].forEach(([k,c,T])=>{const i=S[k][3],P=i*c*R*(T+273.15);
+ L6.push({text:`Calcola la pressione osmotica di una soluzione <b>${d(c)} M</b> di ${S[k][0]} ${S[k][1]} a <b>${d(T)} °C</b> ${Rt}. ${i>1?"Considera dissociazione completa.":""}`,qs:[num("Π (atm)",P,"Π = i·c·R·T, con T in kelvin.",[[i*c*R*T,"La temperatura va espressa in kelvin."],...(i>1?[[c*R*(T+273.15),"Hai dimenticato il coefficiente di van 't Hoff i."]]:[])])]})});
+[[1.00,100,0.0155,25.0],[0.500,50.0,0.0360,25.0],[2.00,200,0.0245,20.0],[1.50,100,0.00540,25.0],[0.800,100,0.0130,27.0],[3.00,250,0.0420,37.0]].forEach(([g,mL,P,T])=>L6.push({text:`Una soluzione contiene <b>${d(g)} g</b> di una macromolecola (non elettrolita) in <b>${d(mL)} mL</b> e ha pressione osmotica <b>${d(P)} atm</b> a <b>${d(T)} °C</b> ${Rt}.`,qs:[num("Massa molare (g/mol)",g*R*(T+273.15)/(P*mL/1000),"c = Π/(RT); moli = c·V; M = grammi/moli.")]}));
+[[7.70,25.0],[5.00,20.0],[2.00,25.0],[10.0,37.0]].forEach(([P,T])=>L6.push({text:`Quale molarità di glucosio dà una pressione osmotica di <b>${d(P)} atm</b> a <b>${d(T)} °C</b>? ${Rt}`,qs:[num("Molarità (mol/L)",P/(R*(T+273.15)),"c = Π/(RT).")]}));
+[["Un globulo rosso in acqua distillata…","si rigonfia, fino a rompersi",["raggrinzisce","resta invariato"]],["Una cellula vegetale in una soluzione ipertonica…","perde acqua e va in plasmolisi",["assorbe acqua e diventa turgida","non scambia acqua"]],["Con troppi sali nel suolo (soluzione circolante molto concentrata) le radici…","assorbono acqua con più difficoltà",["assorbono acqua più facilmente","non risentono della salinità"]],["In un'osmosi, attraverso la membrana semipermeabile il solvente passa di preferenza…","dalla soluzione più diluita a quella più concentrata",["dalla soluzione più concentrata a quella più diluita","in ugual misura nei due versi"]]].forEach(([t,r,w],i)=>L6.push({text:t,qs:[pick("Risposta",r,w,i,"L'acqua va verso la soluzione con più particelle di soluto.")]}));
+// ---------- 7. van 't Hoff and comparisons ----------
+const L7=[];
+[["NaCl",2],["CaCl₂",3],["AlCl₃",4],["K₂SO₄",3],["Na₃PO₄",4],["glucosio",1],["MgSO₄",2],["Al₂(SO₄)₃",5],["urea",1],["Ca(NO₃)₂",3]].forEach(([f,i])=>L7.push({text:`Qual è il valore ideale del coefficiente di van 't Hoff <b>i</b> per <b>${f}</b> in acqua?`,qs:[sel("i",["1","2","3","4","5"],String(i),"Conta le particelle (ioni) prodotte da un'unità di formula; i non elettroliti non si dissociano.")]}));
+const sols=[["glucosio 0,10 m",0.10],["NaCl 0,10 m",0.20],["CaCl₂ 0,10 m",0.30],["AlCl₃ 0,10 m",0.40],["urea 0,25 m",0.25],["saccarosio 0,50 m",0.50],["KNO₃ 0,15 m",0.30],["glucosio 0,35 m",0.35],["K₂SO₄ 0,05 m",0.15],["NaCl 0,30 m",0.60],["MgCl₂ 0,15 m",0.45],["urea 0,05 m",0.05]];
+const Q=[["ha il punto di congelamento più basso",1],["ha il punto di ebollizione più alto",1],["ha il punto di congelamento più alto",-1],["ha la tensione di vapore più alta",-1]];
+[[0,1,2],[3,4,0],[5,9,7],[8,1,11],[2,4,3],[10,5,6],[0,7,4],[11,8,0],[9,3,10],[6,4,1],[7,5,2],[1,3,11]].forEach(([a,b,c],j)=>{const g=[sols[a],sols[b],sols[c]],[t,s]=Q[j%4];const w=[...g].sort((x,y)=>s*(y[1]-x[1]))[0];
+ L7.push({text:`Tra queste soluzioni acquose (dissociazione completa, comportamento ideale): <b>${g.map(x=>x[0]).join("; ")}</b>.`,qs:[sel(`Quale ${t}?`,g.map(x=>x[0]),w[0],"Calcola i × m per ciascuna: conta il numero totale di particelle.")]})});
+[[0.100,0.360],[0.100,0.348],[0.0500,0.136],[0.200,0.700]].forEach(([m,dT])=>L7.push({text:`Una soluzione acquosa <b>${d(m)} m</b> di un elettrolita congela a <b>−${d(dT)} °C</b> (K<sub>cr</sub> = 1,86 °C·kg/mol).`,qs:[num("Coefficiente di van 't Hoff sperimentale i",dT/(1.86*m),"i = ΔT/(K·m).")]}));
+[[0.100,0.0134],[0.0500,0.0420],[0.200,0.0095]].forEach(([m,a])=>L7.push({text:`Un acido debole HA in soluzione <b>${d(m)} m</b> è dissociato per la frazione <b>α = ${d(a)}</b> (K<sub>cr</sub> = 1,86 °C·kg/mol).`,qs:[num("Coefficiente di van 't Hoff i",1+a,"HA ⇌ H<sup>+</sup> + A<sup>−</sup>: i = 1 + α."),num("Abbassamento crioscopico ΔT<sub>cr</sub> (°C)",(1+a)*1.86*m,"ΔT = i·K·m.")]}));
+[["Le proprietà colligative dipendono…","dal numero di particelle di soluto",["dalla natura chimica del soluto","dalla massa del soluto"]],["In una soluzione concentrata di un elettrolita forte, il valore sperimentale di i è di solito…","minore di quello ideale",["uguale a quello ideale","molto maggiore di quello ideale"]],["Si sparge sale sulle strade ghiacciate perché…","abbassa il punto di congelamento dell'acqua",["alza il punto di congelamento dell'acqua","reagisce con il ghiaccio sviluppando vapore"]]].forEach(([t,r,w],i)=>L7.push({text:t,qs:[pick("Risposta",r,w,i,"Ripassa le proprietà colligative.")]}));
+const L=[{name:"1. Concentrazioni",ex:L1},{name:"2. Diluizioni",ex:L2},{name:"3. Henry",ex:L3},{name:"4. Raoult",ex:L4},{name:"5. Ebullioscopia e crioscopia",ex:L5},{name:"6. Osmosi",ex:L6},{name:"7. Van 't Hoff",ex:L7}];
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;$("text").innerHTML=e.text;
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><div class="lab" id="l${k}">${q.label}</div>${q.radio?`<div role="radiogroup" aria-labelledby="l${k}">${q.opts.map((o,j)=>`<label class="rad"><input type="radio" name="q${k}" value="${j}"> <span class="ex"><span>${q.sym} =</span> ${o}</span></label>`).join("")}</div>`:q.opts?`<select id="q${k}" aria-labelledby="l${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" aria-labelledby="l${k}" inputmode="text" autocomplete="off" autocapitalize="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("");
+  $("help").hidden=!e.qs.some(q=>!q.opts)}
+function check(){L[cur].ex[n].qs.forEach((q,k)=>{const f=$("f"+k);let ok=false,msg;
+  if(q.radio){const c=document.querySelector(`input[name=q${k}]:checked`);ok=!!c&&q.opts[+c.value]===q.val;msg=!c?"Scegli un'espressione.":ok?"Corretto.":q.hint}
+  else if(q.opts){ok=$("q"+k).value===q.val;msg=ok?"Corretto.":q.hint}
+  else{const s=$("q"+k).value.trim(),v=parseNum(s);
+    if(!s||!isFinite(v))msg="Inserisci un numero (es. 0,125 oppure 1,8e-5).";
+    else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=(q.abs?0.03:Math.abs(t[0])*0.008));
+      msg=ok?"Corretto (valore calcolato: "+(q.abs?f2(q.val):s3(q.val))+").":tr?tr[1]:q.hint}}
+  f.innerHTML=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no")})}
+L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));$("go").onclick=check;load(0,0);
+}
+if(typeof module!=="undefined")module.exports={L,parseNum,s3,f2};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>
+</html>
