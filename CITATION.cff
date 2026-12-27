@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using the DOI https://doi.org/10.5281/zenodo.25689371"
 title: "Palestra di Chimica"
-abstract: "Interactive web exercises for general, inorganic and organic chemistry courses, in Italian: atoms and periodic properties, Lewis structures, inorganic nomenclature, reaction balancing, stoichiometry, solutions and colligative properties, chemical equilibrium, acids, bases and pH, buffers, titrations, solubility equilibria, organic nomenclature, reaction mechanisms and plant metabolites."
+abstract: "Interactive web exercises for general, inorganic and organic chemistry courses, in Italian: atoms and periodic properties, Lewis structures, inorganic nomenclature, reaction balancing, stoichiometry, gases, solutions and colligative properties, chemical equilibrium, acids, bases and pH, buffers, titrations, solubility equilibria, organic nomenclature, reaction mechanisms and plant metabolites."
 type: software
 doi: 10.5281/zenodo.25689371
 authors:
