@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equilibri di solubilità</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+.lab{margin-bottom:6px}.rad{display:flex !important;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer}.q .rad input{width:auto}.ex{display:flex;align-items:center;gap:6px;overflow-x:auto}.fr{display:inline-flex;flex-direction:column;text-align:center}.fr>span:first-child{border-bottom:1px solid var(--fg);padding:0 6px}.fr>span+span{padding:0 6px}sub.sp{font-size:.78em}.sp sub{font-size:.8em}#help{font-size:.85rem;opacity:.75;margin:0 0 10px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a>
+<h1>Equilibri di solubilità</h1>
+<div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<p id="help">Numeri molto piccoli o grandi: scrivi per esempio 1,8e-5 oppure 1,8x10^-5.</p>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const SUBD="₀₁₂₃₄₅₆₇₈₉", SUPD="⁰¹²³⁴⁵⁶⁷⁸⁹";
+const supn=n=>(n<0?"⁻":"")+[...String(Math.abs(n))].map(c=>SUPD[+c]).join("");
+// three significant figures, scientific notation outside 0.01–9999
+function s3(x){if(x===0)return"0";const a=Math.abs(x);
+  if(a>=0.01&&a<9999.5){return (a>=999.5?String(Math.round(x)):x.toPrecision(3)).replace(".",",")}
+  const [m,e]=x.toExponential(2).split("e");return m.replace(".",",")+"·10"+supn(+e)}
+const r3=x=>Number(x.toPrecision(3));
+function parseNum(s){s=s.trim().replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-");
+  s=s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>"^"+[...m].map(c=>c==="⁻"?"-":SUPD.indexOf(c)).join(""));
+  const m=s.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:(?:[eE]|[x×*·.]10\^?)([+-]?\d+))?$/);
+  if(m)return Number(m[1])*Math.pow(10,m[2]?+m[2]:0);
+  const p=s.match(/^10\^([+-]?\d+)$/);return p?Math.pow(10,+p[1]):NaN}
+const num=(label,v,hint,traps)=>({label:label+" (tre cifre significative)",val:v,tol:Math.abs(v)*0.011,hint,traps:traps||[]});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const lg=Math.log10, f2=x=>x.toFixed(2).replace(".",",");
+const d3=s3;
+const Kps="K<sub>ps</sub>", Qps="Q<sub>ps</sub>";
+const cn=(label,v,hint,traps)=>num(label,v,hint,(traps||[]).filter(t=>isFinite(t[0])&&Math.abs(t[0]-v)>0.03*Math.abs(v)));
+const ph=(label,v,hint,traps)=>({label:label+" (due decimali)",val:v,tol:0.05,abs:true,hint,traps:(traps||[]).filter(t=>Math.abs(t[0]-v)>0.08)});
+const at25="<br>T = 25 °C.";
+const simp=" Si trascurano idrolisi degli ioni e coppie ioniche.";
+// salts: [formula, cation, a, anion, b, Ksp, molar mass]
+const S={};
+[["AgCl","Ag⁺",1,"Cl⁻",1,1.80e-10,143.32],["AgBr","Ag⁺",1,"Br⁻",1,5.00e-13,187.77],["AgI","Ag⁺",1,"I⁻",1,8.30e-17,234.77],["BaSO₄","Ba²⁺",1,"SO₄²⁻",1,1.10e-10,233.39],["SrSO₄","Sr²⁺",1,"SO₄²⁻",1,3.40e-7,183.68],["PbSO₄","Pb²⁺",1,"SO₄²⁻",1,2.50e-8,303.26],["CaSO₄","Ca²⁺",1,"SO₄²⁻",1,4.90e-5,136.14],["CaCO₃","Ca²⁺",1,"CO₃²⁻",1,3.30e-9,100.09],["CaF₂","Ca²⁺",1,"F⁻",2,3.90e-11,78.07],["MgF₂","Mg²⁺",1,"F⁻",2,5.20e-11,62.30],["BaF₂","Ba²⁺",1,"F⁻",2,1.80e-7,175.32],["PbI₂","Pb²⁺",1,"I⁻",2,7.10e-9,461.0],["PbCl₂","Pb²⁺",1,"Cl⁻",2,1.70e-5,278.1],["Ag₂CrO₄","Ag⁺",2,"CrO₄²⁻",1,1.10e-12,331.73],["Ag₂SO₄","Ag⁺",2,"SO₄²⁻",1,1.20e-5,311.80],["Mg(OH)₂","Mg²⁺",1,"OH⁻",2,5.60e-12,58.32],["Ca(OH)₂","Ca²⁺",1,"OH⁻",2,5.50e-6,74.09],["Zn(OH)₂","Zn²⁺",1,"OH⁻",2,3.00e-17,99.40],["Fe(OH)₂","Fe²⁺",1,"OH⁻",2,4.90e-17,89.86],["Cu(OH)₂","Cu²⁺",1,"OH⁻",2,2.20e-20,97.56],["Fe(OH)₃","Fe³⁺",1,"OH⁻",3,2.80e-39,106.87],["Al(OH)₃","Al³⁺",1,"OH⁻",3,3.00e-34,78.00],["Ca₃(PO₄)₂","Ca²⁺",3,"PO₄³⁻",2,2.10e-33,310.18]].forEach(([f,c,a,x,b,K,M])=>S[f]={f,c,a,x,b,K,M});
+const diss=s=>s.f+"(s) ⇌ "+(s.a>1?s.a+" ":"")+s.c+"(aq) + "+(s.b>1?s.b+" ":"")+s.x+"(aq)";
+const sol=s=>Math.pow(s.K/(Math.pow(s.a,s.a)*Math.pow(s.b,s.b)),1/(s.a+s.b));
+// ---------- 1. expression ----------
+const br=(x,n)=>"["+x+"]"+(n>1?supn(n):"");
+const L1=Object.values(S).map((s,i)=>{
+  const right="<span>"+br(s.c,s.a)+br(s.x,s.b)+"</span>";
+  const fr=(n,d)=>`<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+  const cand=[fr(br(s.c,s.a)+br(s.x,s.b),"["+s.f+"]"),"<span>"+br(s.c,1)+br(s.x,1)+"</span>","<span>"+(s.a>1?s.a:"")+"["+s.c+"] + "+(s.b>1?s.b:"")+"["+s.x+"]</span>","<span>"+br(s.c,s.b)+br(s.x,s.a)+"</span>",fr("1",br(s.c,s.a)+br(s.x,s.b)),"<span>"+(s.a>1?s.a:"")+"["+s.c+"] "+(s.b>1?s.b:"")+"["+s.x+"]</span>"];
+  const o=[];for(const w of cand){if(o.length<3&&w!==right&&!o.includes(w))o.push(w)}o.splice(i%4,0,right);
+  return {text:"Scrivi il prodotto di solubilità per:<br><b>"+diss(s)+"</b>",qs:[{label:"Quale espressione è corretta?",radio:true,sym:Kps,opts:o,val:right,hint:"Il solido non compare; ogni concentrazione è elevata al suo coefficiente."}]}});
+// ---------- 2. solubility from Ksp ----------
+const L2=[];
+["AgCl","AgBr","AgI","BaSO₄","SrSO₄","PbSO₄","CaSO₄","CaCO₃","CaF₂","MgF₂","BaF₂","PbI₂","PbCl₂","Ag₂CrO₄","Ag₂SO₄","Mg(OH)₂","Ca(OH)₂","Zn(OH)₂","Fe(OH)₂","Ca₃(PO₄)₂"].forEach((k,i)=>{const s=S[k],v=sol(s),naive=Math.sqrt(s.K);
+  const tr=[[naive,"√"+Kps+" vale solo per i sali 1:1."]];if(s.a+s.b>2)tr.push([Math.pow(s.K,1/(s.a+s.b)),"Hai dimenticato i coefficienti: [catione] = "+(s.a>1?s.a:"")+"s, [anione] = "+(s.b>1?s.b:"")+"s."]);
+  const qs=[cn("Solubilità s (mol/L)",v,"Esprimi le concentrazioni in funzione di s e sostituiscile nel "+Kps+".",tr)];
+  if(i%2===0)qs.push(cn("Solubilità in g/L",v*s.M,"Moltiplica s per la massa molare.",[[v,"Questa è in mol/L."]]));
+  L2.push({text:"Per <b>"+diss(s)+"</b> è "+Kps+" = "+d3(s.K)+". Massa molare: "+d3(s.M)+" g/mol."+at25+simp,qs})});
+[["CaF₂","F⁻"],["PbI₂","I⁻"],["Ag₂CrO₄","Ag⁺"],["Mg(OH)₂","OH⁻"],["Ca₃(PO₄)₂","Ca²⁺"],["BaSO₄","Ba²⁺"],["Ag₂SO₄","Ag⁺"],["PbCl₂","Cl⁻"],["MgF₂","F⁻"],["BaF₂","F⁻"]].forEach(([k,ion])=>{const s=S[k],n=ion===s.c?s.a:s.b,v=n*sol(s);
+  L2.push({text:"Soluzione satura di <b>"+s.f+"</b> in acqua pura, "+Kps+" = "+d3(s.K)+"."+at25+simp,qs:[cn("["+ion+"] (mol/L)",v,"Calcola s, poi moltiplica per il numero di ioni "+ion+" per unità di formula.",n>1?[[sol(s),"Questa è s: ogni unità di formula libera "+n+" ioni "+ion+"."]]:[])]})});
+// ---------- 3. Ksp from solubility ----------
+const L3=[];
+["AgCl","BaSO₄","SrSO₄","CaSO₄","PbSO₄","CaF₂","PbI₂","PbCl₂","Ag₂CrO₄","Ag₂SO₄","Mg(OH)₂","Ca(OH)₂","BaF₂","CaCO₃","AgBr"].forEach((k,i)=>{const s=S[k];
+  [0,1].forEach(mode=>{const m=r3(sol(s)),g=r3(sol(s)*s.M),v=mode?g/s.M:m,K=Math.pow(s.a*v,s.a)*Math.pow(s.b*v,s.b);
+    const tr=[];if(s.a+s.b>2)tr.push([Math.pow(v,s.a+s.b),"Hai dimenticato i coefficienti nelle concentrazioni ioniche."]);tr.push([v*v,"Controlla stechiometria ed esponenti."]);
+    if(mode)tr.push([Math.pow(s.a*g,s.a)*Math.pow(s.b*g,s.b),"Prima trasforma i g/L in mol/L."]);
+    L3.push({text:"La solubilità di <b>"+s.f+"</b> in acqua è "+(mode?d3(g)+" g/L (massa molare "+d3(s.M)+" g/mol)":d3(m)+" mol/L")+"."+at25+simp,qs:[cn(Kps,K,"Ricava le concentrazioni degli ioni dalla solubilità, poi applica l'espressione del "+Kps+".",tr)]})})});
+// ---------- 4. common ion ----------
+const solveC=(s,cc,ca)=>{let lo=0,hi=10;for(let i=0;i<200;i++){const m=(lo+hi)/2;if(Math.pow(cc+s.a*m,s.a)*Math.pow(ca+s.b*m,s.b)>s.K)hi=m;else lo=m}return (lo+hi)/2};
+const L4=[];
+[["AgCl",0,0.100,"NaCl"],["AgCl",0.0500,0,"AgNO₃"],["AgBr",0,0.0200,"KBr"],["AgI",0,0.150,"KI"],["BaSO₄",0,0.0100,"Na₂SO₄"],["BaSO₄",0.200,0,"BaCl₂"],["SrSO₄",0,0.100,"K₂SO₄"],["PbSO₄",0,0.0500,"Na₂SO₄"],["CaCO₃",0,0.0100,"Na₂CO₃"],["CaF₂",0.100,0,"Ca(NO₃)₂"],["CaF₂",0,0.0500,"NaF"],["MgF₂",0,0.100,"NaF"],["BaF₂",0,0.200,"KF"],["PbI₂",0,0.100,"KI"],["PbI₂",0.0500,0,"Pb(NO₃)₂"],["PbCl₂",0,0.500,"NaCl"],["PbCl₂",0,0.0500,"NaCl"],["CaSO₄",0,0.0100,"Na₂SO₄"],["Ag₂CrO₄",0.100,0,"AgNO₃"],["Ag₂CrO₄",0,0.0500,"K₂CrO₄"],["Ag₂SO₄",0.100,0,"AgNO₃"],["Mg(OH)₂",0,0.0100,"NaOH"],["Mg(OH)₂",0.100,0,"MgCl₂"],["Ca(OH)₂",0,0.100,"NaOH"],["Ca(OH)₂",0.0200,0,"CaCl₂"],["Fe(OH)₂",0,0.00100,"NaOH"],["Zn(OH)₂",0,0.0200,"KOH"],["AgCl",0,0.00100,"CaCl₂ (cioè [Cl⁻] = 0,00200 M)"]].forEach(([k,cc,ca,add],i)=>{const s=S[k],c=add.startsWith("CaCl₂ (")?0.00200:ca,v=solveC(s,cc,c);
+  const ap=cc?Math.pow(s.K/(Math.pow(cc,s.a)*Math.pow(s.b,s.b)),1/s.b):Math.pow(s.K/(Math.pow(c,s.b)*Math.pow(s.a,s.a)),1/s.a);
+  const tr=[[sol(s),"Questa è la solubilità in acqua pura: c'è uno ione in comune."]];if(Math.abs(ap/v-1)>0.02)tr.push([ap,"Qui l'approssimazione (s trascurabile) non è valida: va risolta l'equazione completa."]);
+  const txt=add.startsWith("CaCl₂ (")?"CaCl₂ 0,00100 M":add+" "+d3(cc||ca)+" M";
+  L4.push({text:"Calcola la solubilità di <b>"+s.f+"</b> ("+Kps+" = "+d3(s.K)+") in una soluzione di "+txt+"."+at25+simp,qs:[cn("Solubilità s (mol/L)",v,"Lo ione comune è già presente: scrivi la sua concentrazione come quella del sale aggiunto più il contributo di s, e controlla se s è trascurabile.",tr)]})});
+// ---------- 5. does it precipitate? ----------
+const YN=["Sì, si forma un precipitato","No, resta in soluzione"];
+const L5=[];
+[["AgCl","AgNO₃",50,1.00e-4,"NaCl",50,2.00e-4],["AgCl","AgNO₃",10,1.00e-6,"NaCl",10,1.00e-4],["AgBr","AgNO₃",25,2.00e-5,"KBr",75,4.00e-6],["AgI","AgNO₃",20,1.00e-9,"KI",20,1.00e-9],["BaSO₄","BaCl₂",100,2.00e-3,"Na₂SO₄",100,4.00e-3],["BaSO₄","BaCl₂",20,1.00e-5,"Na₂SO₄",80,8.00e-6],["SrSO₄","Sr(NO₃)₂",50,2.00e-3,"K₂SO₄",50,3.00e-3],["SrSO₄","Sr(NO₃)₂",40,4.00e-4,"K₂SO₄",60,5.00e-4],["CaSO₄","CaCl₂",100,0.0400,"Na₂SO₄",100,0.0400],["CaSO₄","CaCl₂",100,0.0100,"Na₂SO₄",100,0.0100],["CaCO₃","CaCl₂",10,2.00e-3,"Na₂CO₃",90,1.00e-4],["CaCO₃","CaCl₂",50,4.00e-5,"Na₂CO₃",50,1.00e-4],["CaF₂","CaCl₂",50,2.00e-3,"NaF",50,1.00e-3],["CaF₂","CaCl₂",50,2.00e-4,"NaF",50,2.00e-4],["MgF₂","MgCl₂",30,0.0100,"NaF",70,5.00e-3],["BaF₂","BaCl₂",100,0.0100,"KF",100,4.00e-3],["PbI₂","Pb(NO₃)₂",50,2.00e-3,"KI",50,6.00e-3],["PbI₂","Pb(NO₃)₂",50,4.00e-4,"KI",50,1.00e-3],["PbCl₂","Pb(NO₃)₂",25,0.100,"NaCl",75,0.0800],["PbCl₂","Pb(NO₃)₂",50,0.0200,"NaCl",50,0.0200],["Ag₂CrO₄","AgNO₃",10,2.00e-3,"K₂CrO₄",90,1.00e-4],["Ag₂CrO₄","AgNO₃",50,4.00e-5,"K₂CrO₄",50,2.00e-4],["Mg(OH)₂","MgCl₂",50,2.00e-2,"NaOH",50,2.00e-4],["Mg(OH)₂","MgCl₂",50,2.00e-3,"NaOH",50,4.00e-5],["Ca(OH)₂","CaCl₂",100,0.100,"NaOH",100,0.0500],["Ca(OH)₂","CaCl₂",100,0.0100,"NaOH",100,0.0100]].forEach(([k,n1,V1,c1,n2,V2,c2])=>{const s=S[k],V=V1+V2,cc=c1*V1/V,ca=c2*V2/V*(n2==="CaCl₂"?2:1),Q=Math.pow(cc,s.a)*Math.pow(ca,s.b),u=Math.pow(c1,s.a)*Math.pow(c2,s.b);
+  L5.push({text:"Si mescolano "+V1+" mL di "+n1+" "+d3(c1)+" M e "+V2+" mL di "+n2+" "+d3(c2)+" M (volumi additivi). Per "+s.f+" è "+Kps+" = "+d3(s.K)+"."+at25,qs:[
+   cn("Prodotto ionico "+Qps+" (il quoziente di reazione della dissoluzione) subito dopo il mescolamento",Q,"Prima calcola le concentrazioni diluite nel volume totale, poi usa la stessa espressione del "+Kps+".",[[u,"Non hai considerato la diluizione."]]),
+   sel("Si forma un precipitato?",YN,Q>s.K?YN[0]:YN[1],"Precipita solo se "+Qps+" supera "+Kps+".")]})});
+// ---------- 6. effect of pH and complexes ----------
+const L6=[];
+["Mg(OH)₂","Ca(OH)₂","Zn(OH)₂","Fe(OH)₂"].forEach(k=>{const s=S[k],v=sol(s),p=14+lg(2*v);
+  L6.push({text:"Soluzione satura di <b>"+s.f+"</b> in acqua pura, "+Kps+" = "+d3(s.K)+"."+at25+simp,qs:[ph("pH della soluzione",p,"[OH⁻] = 2s, poi pH = 14 − pOH.",[[14-p,"Questo è il pOH."],[14+lg(v),"[OH⁻] è il doppio di s."]])]})});
+[["Mg(OH)₂",9],["Mg(OH)₂",10],["Zn(OH)₂",7],["Zn(OH)₂",8],["Fe(OH)₂",7],["Fe(OH)₂",8],["Cu(OH)₂",6],["Cu(OH)₂",5],["Fe(OH)₃",3],["Fe(OH)₃",2],["Fe(OH)₃",7],["Al(OH)₃",4],["Al(OH)₃",5]].forEach(([k,p])=>{const s=S[k],oh=10**(p-14),v=s.K/Math.pow(oh,s.b);
+  L6.push({text:"Quanto <b>"+s.f+"</b> ("+Kps+" = "+d3(s.K)+") si può sciogliere in una soluzione tamponata a pH = "+f2(p)+"0?"+at25+simp,qs:[cn("Solubilità s (mol/L)",v,"Il pH fissa [OH⁻]: s = "+Kps+"/[OH⁻]"+supn(s.b)+".",[[s.K/Math.pow(10**-p,s.b),"Hai usato [H⁺] al posto di [OH⁻]."],[sol(s),"Qui [OH⁻] è imposta dal tampone."]])]})});
+[["Fe(OH)₃",1.00e-3],["Al(OH)₃",1.00e-3],["Cu(OH)₂",1.00e-2],["Mg(OH)₂",5.00e-2],["Zn(OH)₂",1.00e-3],["Fe(OH)₂",1.00e-3]].forEach(([k,c])=>{const s=S[k],p=14+lg(Math.pow(s.K/c,1/s.b));
+  L6.push({text:"Una soluzione contiene ["+s.c+"] = "+d3(c)+" M. "+Kps+" di "+s.f+" = "+d3(s.K)+"."+at25+simp,qs:[ph("A quale pH comincia a precipitare l'idrossido?",p,"Precipita quando ["+s.c+"][OH⁻]"+supn(s.b)+" = "+Kps+".",[[14-p,"Questo è il pOH."]])]})});
+const EF=["Aumenta","Diminuisce","Resta praticamente uguale"];
+[["CaCO₃","si aggiunge un acido forte",0,"H⁺ sottrae CO₃²⁻, base di un acido debole."],["CaF₂","si aggiunge un acido forte",0,"H⁺ sottrae F⁻, base di un acido debole."],["AgCl","si aggiunge HNO₃",2,"Cl⁻ è la base di un acido forte: non lega H⁺."],["BaSO₄","si aggiunge HNO₃ diluito",2,"SO₄²⁻ è una base debolissima: l'effetto è trascurabile in acido diluito."],["Mg(OH)₂","si aggiunge un acido forte",0,"H⁺ neutralizza OH⁻."],["Ca₃(PO₄)₂","il suolo si acidifica",0,"H⁺ protona PO₄³⁻."],["Ag₂CrO₄","si aggiunge HNO₃",0,"CrO₄²⁻ si protona."],["PbI₂","si aggiunge HNO₃ diluito",2,"I⁻ è la base di un acido forte."],["AgCl","si aggiunge NH₃",0,"Ag⁺ (acido di Lewis) forma un complesso con NH₃ (base di Lewis)."],["AgCl","si aggiunge un po' di NaCl",1,"Effetto dello ione comune."],["Al(OH)₃","si aggiunge NaOH in eccesso",0,"Al(OH)₃ (acido di Lewis) lega OH⁻ e forma [Al(OH)₄]⁻."],["Zn(OH)₂","si aggiunge NH₃ in eccesso",0,"Zn²⁺ forma complessi ammoniacali solubili."],["CaSO₄","si aggiunge Na₂SO₄",1,"Effetto dello ione comune."],["Fe(OH)₃","si aggiunge un legante come l'EDTA",0,"Il legante complessa Fe³⁺ (è il principio dei chelati di ferro in agricoltura)."]].forEach(([k,what,d,why])=>{
+  L6.push({text:"In presenza di <b>"+k+"</b> solido in equilibrio con la soluzione, "+what+".",qs:[sel("La solubilità",EF,EF[d],why)]})});
+// ---------- 7. selective precipitation ----------
+const L7=[];
+[["AgCl","AgI",0.0100,0.0100,"Ag⁺"],["AgCl","AgBr",0.100,0.0100,"Ag⁺"],["AgBr","AgI",0.0500,0.0500,"Ag⁺"],["AgCl","AgI",0.100,1.00e-3,"Ag⁺"],["BaSO₄","SrSO₄",0.0100,0.0100,"SO₄²⁻"],["BaSO₄","CaSO₄",0.0200,0.100,"SO₄²⁻"],["PbSO₄","CaSO₄",1.00e-3,0.100,"SO₄²⁻"],["CaF₂","BaF₂",0.0100,0.0100,"F⁻"],["MgF₂","BaF₂",0.0500,0.0500,"F⁻"],["Fe(OH)₃","Mg(OH)₂",0.0100,0.0100,"OH⁻"],["Cu(OH)₂","Zn(OH)₂",0.0100,0.0100,"OH⁻"],["Al(OH)₃","Fe(OH)₂",1.00e-3,1.00e-3,"OH⁻"],["Fe(OH)₃","Fe(OH)₂",1.00e-3,1.00e-3,"OH⁻"],["PbI₂","PbCl₂",null,null,"Pb²⁺"]].forEach(([k1,k2,c1,c2,reag],i)=>{
+  if(c1===null){c1=0.100;c2=0.100}
+  const A=S[k1],B=S[k2],cation=reag===A.c; // reagent is the cation or the anion
+  const other=s=>cation?s.x:s.c, nr=s=>cation?s.a:s.b, no=s=>cation?s.b:s.a;
+  const need=(s,c)=>Math.pow(s.K/Math.pow(c,no(s)),1/nr(s));
+  const x1=need(A,c1),x2=need(B,c2),first=x1<x2?0:1,F=first?B:A,G=first?A:B,cf=first?c2:c1,xg=Math.max(x1,x2),left=Math.pow(F.K/Math.pow(xg,nr(F)),1/no(F));
+  const pair=i%2?[[B,c2,x2],[A,c1,x1]]:[[A,c1,x1],[B,c2,x2]];
+  L7.push({text:"Una soluzione contiene "+pair.map(([s,c])=>"["+other(s)+"] = "+d3(c)+" M").join(" e ")+". Si aggiunge poco a poco "+reag+" (volume invariato).<br>"+pair.map(([s])=>Kps+"("+s.f+") = "+d3(s.K)).join("; ")+"."+at25+simp,qs:[
+   sel("Che cosa precipita per primo?",pair.map(([s])=>s.f),F.f,"Calcola per ciascuno la concentrazione di "+reag+" necessaria: precipita per primo quello che ne richiede meno."),
+   ...pair.map(([s,c,x])=>cn("["+reag+"] a cui inizia a precipitare "+s.f+" (mol/L)",x,"Poni "+Qps+" = "+Kps+" con la concentrazione iniziale dell'altro ione.")),
+   cn("Quando inizia a precipitare il secondo composto, quale concentrazione resta dello ione che è precipitato per primo? (mol/L)",left,"Usa il "+Kps+" di "+F.f+" con la ["+reag+"] a cui parte il secondo.")]})});
+const L=[["1. Espressione",L1],["2. Solubilità",L2],["3. Calcolo di Kps",L3],["4. Ione comune",L4],["5. Precipita?",L5],["6. pH e complessi",L6],["7. Precipitazione frazionata",L7]].map(([name,ex])=>({name,ex}));
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;$("text").innerHTML=e.text;
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><div class="lab" id="l${k}">${q.label}</div>${q.radio?`<div role="radiogroup" aria-labelledby="l${k}">${q.opts.map((o,j)=>`<label class="rad"><input type="radio" name="q${k}" value="${j}"> <span class="ex"><span>${q.sym} =</span> ${o}</span></label>`).join("")}</div>`:q.opts?`<select id="q${k}" aria-labelledby="l${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" aria-labelledby="l${k}" inputmode="text" autocomplete="off" autocapitalize="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("");
+  $("help").hidden=!e.qs.some(q=>!q.opts)}
+function check(){L[cur].ex[n].qs.forEach((q,k)=>{const f=$("f"+k);let ok=false,msg;
+  if(q.radio){const c=document.querySelector(`input[name=q${k}]:checked`);ok=!!c&&q.opts[+c.value]===q.val;msg=!c?"Scegli un'espressione.":ok?"Corretto.":q.hint}
+  else if(q.opts){ok=$("q"+k).value===q.val;msg=ok?"Corretto.":q.hint}
+  else{const s=$("q"+k).value.trim(),v=parseNum(s);
+    if(!s||!isFinite(v))msg="Inserisci un numero (es. 0,125 oppure 1,8e-5).";
+    else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=(q.abs?0.03:Math.abs(t[0])*0.008));
+      msg=ok?"Corretto (valore calcolato: "+(q.abs?f2(q.val):s3(q.val))+").":tr?tr[1]:q.hint}}
+  f.innerHTML=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no")})}
+L.forEach((e,i)=>{const b=document.createElement("button");b.innerHTML=e.name.replace("Kps","K<sub>ps</sub>");b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));$("go").onclick=check;load(0,0);
+}
+if(typeof module!=="undefined")module.exports={L,S,sol,parseNum,s3,f2};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
