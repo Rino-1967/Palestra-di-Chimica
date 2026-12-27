@@ -152,7 +152,7 @@ function check(){const e=L[cur].ex[n];let all=true;e.qs.forEach((q,k)=>{const s=
     if(!s||!isFinite(v))msg="Inserisci un numero.";
     else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=q.tol);
       msg=ok?"Corretto (valore calcolato: "+(q.label.includes("cifre")||q.label.startsWith("Concentrazione")?Number(q.val.toPrecision(3)).toString().replace(".",","):it(q.val,2))+").":tr?tr[1]:q.hint}}
-  f.textContent=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no");all=all&&ok});
+  f.textContent=(ok?"✓ ":"✗ ")+msg;f.innerHTML=f.innerHTML.replace(/\bK([ab])\b/g,"K<sub>$1</sub>");f.className="f "+(ok?"ok":"no");all=all&&ok});
   if(all&&e.curve)draw(e.curve)}
 L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
 $("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
