@@ -8,6 +8,7 @@ Browser-based exercises for general chemistry students. The user interface is in
 - `lewis.html`: Lewis structures. Students pick elements from the periodic table, draw atoms, bonds, lone pairs and formal charges, and receive an automatic check, a VSEPR question and a 3D model.
 - `nomenclatura.html`: inorganic nomenclature, in six levels of 30 exercises each, from name to formula and back: binary compounds and hydrides, oxides, hydroxides and hydrohalic acids, oxoacids, salts, mixed. Includes a periodic table of common oxidation numbers.
 - `reazioni.html`: balancing reactions, in five levels: molecular (21), ionic (21), guided redox with half-reactions (27), free-writing redox (the same 27), spontaneous direction from standard reduction potentials (27).
+- `stechiometria.html`: stoichiometry, in six levels of 30 exercises each: moles, percent composition and fertiliser grades, mass calculations from equations, limiting reagent and yield, solutions, dilutions and mixing. Data and answers use at least three significant figures.
 - `tamponi.html`: buffer solutions, in six levels of 30 exercises each: recognising buffers, pH, additions of strong acid or base, preparation, buffer capacity, polyprotic systems. Answers are accepted within ±0.05 pH units.
 - `titolazioni.html`: titrations, in six levels of 30 exercises each: concentration from the titrant volume, strong acids and bases, weak acids and bases, polyprotic systems, redox (cerimetry, permanganometry, iodometry), reading titration curves. Accepted errors: ±0.05 pH units, ±0.01 V.
 
@@ -26,7 +27,7 @@ Publish the files with GitHub Pages (or any HTTPS server). Students can add the 
 
 ## Editing the exercises
 
-Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`; buffer exercises are built by the script in `tamponi.html`, titration exercises by the script in `titolazioni.html`.
+Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`; stoichiometry exercises are built by the script in `stechiometria.html`, buffer exercises are built by the script in `tamponi.html`, titration exercises by the script in `titolazioni.html`.
 
 ## Author and licence
 

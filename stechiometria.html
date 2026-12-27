@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palestra di stechiometria</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a>
+<h1>Palestra di stechiometria</h1>
+<div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const AW={H:1.008,C:12.011,N:14.007,O:15.999,Na:22.990,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.45,K:39.098,Ca:40.078,Mn:54.938,Fe:55.845,Cu:63.546,Zn:65.38,Ba:137.327};
+const SUB="₀₁₂₃₄₅₆₇₈₉";
+function atoms(f){const st=[{}],re=/([A-Z][a-z]?)([₀-₉]*)|(\()|\)([₀-₉]*)/g,n=s=>s?+[...s].map(c=>SUB.indexOf(c)).join(""):1;
+  const out={};f.split("·").forEach(part=>{const m0=part.match(/^\d+/),k=m0?+m0[0]:1;const s=[{}];let m;re.lastIndex=0;const p=part.slice(m0?m0[0].length:0);
+    while((m=re.exec(p))){if(m[1])s[s.length-1][m[1]]=(s[s.length-1][m[1]]||0)+n(m[2]);else if(m[3])s.push({});else{const g=s.pop();for(const e in g)s[s.length-1][e]=(s[s.length-1][e]||0)+g[e]*n(m[4])}}
+    for(const e in s[0])out[e]=(out[e]||0)+k*s[0][e]});return out}
+const mm=f=>Object.entries(atoms(f)).reduce((t,[e,k])=>t+AW[e]*k,0);
+const it=(x,d)=>x.toFixed(d).replace(".",",");
+const d3=x=>(x>=100?x.toFixed(1):x.toPrecision(3)).replace(".",",");
+const s3=x=>(x>=1000?String(Math.round(x)):x.toPrecision(3)).replace(".",",");
+const dv=x=>it(x,x<10?2:1);
+const num=(label,v,hint,traps)=>({label:label+" (tre cifre significative)",val:v,tol:Math.abs(v)*0.006,hint,traps:traps||[]});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const masses=(...fs)=>{const e=new Set();fs.forEach(f=>Object.keys(atoms(f)).forEach(x=>e.add(x)));return "Masse atomiche: "+[...e].map(x=>x+" "+String(AW[x]).replace(".",",")).join("; ")+"."};
+// ---------- 1. mole ----------
+const C1=[["CO(NH₂)₂","urea","N"],["NH₄NO₃","nitrato d'ammonio","N"],["(NH₄)₂SO₄","solfato d'ammonio","H"],["KNO₃","nitrato di potassio","O"],["Ca(NO₃)₂","nitrato di calcio","N"],["KCl","cloruro di potassio","K"],["K₂SO₄","solfato di potassio","K"],["NH₄H₂PO₄","fosfato monoammonico","H"],["(NH₄)₂HPO₄","fosfato biammonico","N"],["CaCO₃","carbonato di calcio","O"],["CaSO₄·2H₂O","gesso","H"],["CaMg(CO₃)₂","dolomite","C"],["MgSO₄·7H₂O","solfato di magnesio eptaidrato","O"],["CuSO₄·5H₂O","solfato di rame pentaidrato","H"],["Ca₃(PO₄)₂","fosfato di calcio","P"],["C₆H₁₂O₆","glucosio","C"],["C₁₂H₂₂O₁₁","saccarosio","O"],["C₂H₅OH","etanolo","H"],["CH₃COOH","acido acetico","C"],["Fe₂O₃","ossido di ferro(III)","Fe"],["Al₂O₃","ossido di alluminio","Al"],["SiO₂","diossido di silicio","O"],["KH₂PO₄","diidrogenofosfato di potassio","O"],["FeSO₄·7H₂O","solfato di ferro(II) eptaidrato","O"],["ZnSO₄·7H₂O","solfato di zinco eptaidrato","H"],["CO₂","diossido di carbonio","O"],["H₂O","acqua","H"],["NH₃","ammoniaca","H"],["H₃PO₄","acido fosforico","O"],["Mg(OH)₂","idrossido di magnesio","O"]];
+const L1=C1.map(([f,name,el],i)=>{const g=[5.00,12.5,25.0,50.0,100,2.50,7.50,15.0,40.0,0.500][i%10],M=mm(f),n=g/M,k=atoms(f)[el];
+  return {text:"Hai "+d3(g)+" g di "+name+", "+f+". "+masses(f)+" N<sub>A</sub> = 6,022·10²³ mol⁻¹.",qs:[
+  num("Massa molare (g/mol)",M,"Somma le masse atomiche, ciascuna moltiplicata per quante volte l'atomo compare."),
+  num("Quantità di sostanza (mol)",n,"n = m / M.",[[g*M,"Hai moltiplicato massa e massa molare: bisogna dividere."]]),
+  num("Numero di atomi di "+el+", in unità di 10²³",n*k*6.022,"Moli di composto, poi atomi di "+el+" per formula, poi numero di Avogadro.",k>1?[[n*6.022,"Hai dimenticato quanti atomi di "+el+" ci sono in ogni unità di formula."]]:[])]}});
+// ---------- 2. composizione ----------
+const C2=[["CO(NH₂)₂","N"],["NH₄NO₃","N"],["(NH₄)₂SO₄","N"],["(NH₄)₂SO₄","S"],["KNO₃","K"],["KNO₃","N"],["KCl","K"],["K₂SO₄","K"],["NH₄H₂PO₄","P"],["(NH₄)₂HPO₄","P"],["Ca(NO₃)₂·4H₂O","Ca"],["Ca(H₂PO₄)₂·H₂O","P"],["MgSO₄·7H₂O","Mg"],["CaSO₄·2H₂O","Ca"],["CaMg(CO₃)₂","Mg"],["CaCO₃","Ca"],["FeSO₄·7H₂O","Fe"],["ZnSO₄·7H₂O","Zn"],["CuSO₄·5H₂O","Cu"],["MnSO₄·H₂O","Mn"]];
+const L2=C2.map(([f,el],i)=>{const M=mm(f),p=atoms(f)[el]*AW[el]/M*100,x=[10,25,50,5,100,20][i%6],k=atoms(f)[el];
+  return {text:"Considera il composto "+f+" e l'elemento "+el+". "+masses(f),qs:[
+  num("Percentuale in massa di "+el,p,"Massa di "+el+" in una mole, divisa per la massa molare, per 100.",k>1?[[p/k,"Hai contato un solo atomo di "+el+"."]]:[]),
+  num("Grammi di composto necessari per fornire "+d3(x)+" g di "+el,x*100/p,"Dividi i grammi richiesti per la frazione in massa.",[[x*p/100,"Hai calcolato quanto "+el+" c'è in "+x+" g di composto: la domanda è l'inverso."]])]}});
+[[20,10,10,5.00],[15,15,15,25.0],[10,20,10,50.0],[12,12,17,40.0],[8,24,24,10.0],[20,20,20,2.00],[5,10,15,20.0],[18,46,0,50.0],[11,52,0,25.0],[0,52,34,5.00]].forEach(([N,P,K,kg])=>{
+  const fp=2*AW.P/mm("P₂O₅"),fk=2*AW.K/mm("K₂O");
+  L2.push({text:"Un concime ha titolo "+[N,P,K].map(v=>v?d3(v):"0").join(" - ")+" (N, P₂O₅, K₂O, in % in massa). Ne distribuisci "+it(kg,2)+" kg. "+masses("P₂O₅","K₂O"),qs:[
+  P?num("Grammi di P (elemento)",kg*1000*P/100*fp,"Calcola i grammi di P₂O₅, poi la frazione di P in P₂O₅.",[[kg*10*P,"Questi sono i grammi di P₂O₅, non di P."]]):num("Grammi di N",kg*10*N,"Percentuale per massa."),
+  K?num("Grammi di K (elemento)",kg*1000*K/100*fk,"Calcola i grammi di K₂O, poi la frazione di K in K₂O.",[[kg*10*K,"Questi sono i grammi di K₂O, non di K."]]):num("Moli di N",kg*10*N/AW.N,"Grammi di N divisi per la massa atomica.")]})});
+// ---------- 3. massa-massa ----------
+// [equation, reactants [[formula,coef]], products [[formula,coef]]]
+const R=(s)=>{const side=t=>t.split(" + ").map(x=>{const m=x.match(/^(\d*)\s*(.+)$/);return [m[2],+(m[1]||1)]});const [a,b]=s.split(" → ");return {s,a:side(a),b:side(b)}};
+const RX=["CaCO₃ → CaO + CO₂","N₂ + 3 H₂ → 2 NH₃","CO(NH₂)₂ + H₂O → 2 NH₃ + CO₂","C₆H₁₂O₆ → 2 C₂H₅OH + 2 CO₂","C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O","CaCO₃ + 2 HCl → CaCl₂ + CO₂ + H₂O","Ca(OH)₂ + CO₂ → CaCO₃ + H₂O","MgO + 2 HCl → MgCl₂ + H₂O","BaCl₂ + Na₂SO₄ → BaSO₄ + 2 NaCl","2 NH₃ + H₂SO₄ → (NH₄)₂SO₄","NH₃ + H₃PO₄ → NH₄H₂PO₄","3 Ca(OH)₂ + 2 H₃PO₄ → Ca₃(PO₄)₂ + 6 H₂O","C₂H₅OH + 3 O₂ → 2 CO₂ + 3 H₂O","Ca₃(PO₄)₂ + 4 H₃PO₄ → 3 Ca(H₂PO₄)₂","4 Fe + 3 O₂ → 2 Fe₂O₃"].map(R);
+const L3=Array.from({length:30},(_,i)=>{const r=RX[i%15],[A,a]=r.a[0],[P,p]=r.b[i<15?0:r.b.length-1],g=[10.0,25.0,5.00,50.0,18.0,12.0,100][(i+Math.floor(i/15))%7],nA=g/mm(A),nP=nA*p/a;
+  return {text:"Reazione: "+r.s+". Si fanno reagire completamente "+d3(g)+" g di "+A+" (gli altri reagenti sono in eccesso). "+masses(A,P),qs:[
+  num("Moli di "+A,nA,"n = m / M."),
+  num("Moli di "+P+" che si formano",nP,"Usa il rapporto tra i coefficienti.",a!==p?[[nA,"Hai dimenticato il rapporto tra i coefficienti."],[nA*a/p,"Hai usato il rapporto al contrario."]]:[]),
+  num("Grammi di "+P,nP*mm(P),"m = n × M del prodotto.")]}});
+// ---------- 4. limitante e resa ----------
+const RL=RX.filter(r=>r.a.length===2);
+const L4=Array.from({length:30},(_,i)=>{const r=RL[i%RL.length],[A,a]=r.a[0],[B,b]=r.a[1],[P,p]=r.b[0],lim=(i+Math.floor(i/RL.length))%2;
+  const xi=[0.100,0.150,0.0800,0.200,0.0500][i%5],over=[1.25,1.60,1.40,2.00][i%4];
+  const gA=+(xi*a*mm(A)*(lim===0?1:over)).toPrecision(3),gB=+(xi*b*mm(B)*(lim===1?1:over)).toPrecision(3);
+  const xa=gA/mm(A)/a,xb=gB/mm(B)/b,x=Math.min(xa,xb),th=x*p*mm(P),y=[82,75,90,68,95,60][(i+Math.floor(i/6))%6],got=+(th*y/100).toPrecision(3);
+  const L=xa<xb?A:B,E=xa<xb?B:A,left=xa<xb?gB-x*b*mm(B):gA-x*a*mm(A),fmt=d3;
+  return {text:"Reazione: "+r.s+". Si mescolano "+fmt(gA)+" g di "+A+" e "+fmt(gB)+" g di "+B+". Si ottengono realmente "+d3(got)+" g di "+P+". "+masses(A,B,P),qs:[
+  sel("Qual è il reagente limitante?",[A,B],L,"Dividi le moli di ciascun reagente per il suo coefficiente: vince il più piccolo."),
+  num("Massa teorica di "+P+" (g)",th,"Parti dalle moli del limitante.",[[Math.max(xa,xb)*p*mm(P),"Hai usato il reagente in eccesso."]]),
+  num("Grammi di "+E+" che avanzano",left,"Moli consumate di "+E+" dal rapporto stechiometrico, poi sottrai."),
+  num("Resa percentuale",got/th*100,"Resa = massa reale / massa teorica × 100.")]}});
+// ---------- 5. soluzioni ----------
+const SOL=[["KNO₃",0.200],["NaCl",0.500],["KCl",1.00],["CO(NH₂)₂",2.00],["(NH₄)₂SO₄",0.250],["C₆H₁₂O₆",0.100],["K₂SO₄",0.100],["Ca(NO₃)₂·4H₂O",0.500],["MgSO₄·7H₂O",0.200],["KH₂PO₄",0.0500]];
+const L5=SOL.map(([f,c],i)=>{const V=[500,250,100,2000,1000][i%5],g=c*V/1000*mm(f);
+  return {text:"Devi preparare "+dv(V)+" mL di soluzione "+d3(c)+" M di "+f+". "+masses(f),qs:[
+  num("Grammi da pesare",g,"Moli = M × V in litri; poi per la massa molare.",[[g*1000,"Hai usato il volume in mL invece che in litri."]])]}});
+SOL.forEach(([f],i)=>{const g=[10.0,25.0,5.00,12.0,8.00,18.0,4.00,30.0,15.0,2.00][i],V=[250,500,100,1000,200][(i+2)%5],c=g/mm(f)/(V/1000),w=g/(V+0)*100;
+  L5.push({text:d3(g)+" g di "+f+" sono sciolti in acqua fino a "+dv(V)+" mL di soluzione. "+masses(f),qs:[
+  num("Molarità (mol/L)",c,"Moli divise per i litri di soluzione."),
+  num("Concentrazione in g/L",g/(V/1000),"Grammi di soluto per litro di soluzione.")]})});
+// commercial concentrated reagents: [name, formula, % m/m, density g/mL]
+const CONC=[["acido cloridrico","HCl",37.0,1.19],["acido solforico","H₂SO₄",98.0,1.84],["acido nitrico","HNO₃",65.0,1.39],["acido fosforico","H₃PO₄",85.0,1.69],["ammoniaca","NH₃",28.0,0.900],["idrossido di sodio","NaOH",50.0,1.52],["acido acetico","CH₃COOH",80.0,1.07],["acido cloridrico","HCl",32.0,1.16],["acido nitrico","HNO₃",69.0,1.41],["acido solforico","H₂SO₄",96.0,1.84]];
+CONC.forEach(([n,f,w,d])=>{const M=mm(f),c=d*1000*w/100/M,mo=w/M/(100-w)*1000;
+  L5.push({text:"Una soluzione commerciale concentrata di "+n+" ("+f+") è al "+it(w,2)+"% m/m e ha densità "+it(d,d<1?3:2)+" g/mL. "+masses(f),qs:[
+  num("Molarità (mol/L)",c,"Considera 1 L: massa della soluzione, massa di soluto, moli."),
+  num("Molalità (mol/kg)",mo,"Considera 100 g di soluzione: moli di soluto divise per i kg di solvente.",[[c,"Questa è la molarità."]])].map((q,k)=>(k&&mo>1000?q:q))})});
+// ---------- 6. diluizioni ----------
+const L6=[];
+[[2.00,0.100,500],[6.00,0.500,250],[1.00,0.0200,100],[0.500,0.0500,1000],[12.0,0.100,1000],[18.0,0.500,500],[5.00,0.250,200],[1.00,0.150,2000]].forEach(([c1,c2,V2])=>{const V1=c2*V2/c1;
+  L6.push({text:"Da una soluzione "+d3(c1)+" M devi ottenere "+dv(V2)+" mL di soluzione "+d3(c2)+" M.",qs:[
+  num("Volume di soluzione concentrata da prelevare (mL)",V1,"C₁V₁ = C₂V₂.",[[c1*V2/c2,"Hai invertito le due concentrazioni."]])]})});
+[[25.0,1.00,250],[10.0,0.500,100],[50.0,0.200,500],[5.00,2.00,200],[20.0,0.250,1000],[15.0,0.600,300],[2.00,0.100,100]].forEach(([V1,c1,V2])=>{const c2=c1*V1/V2;
+  L6.push({text:dv(V1)+" mL di soluzione "+d3(c1)+" M sono diluiti fino a "+dv(V2)+" mL.",qs:[
+  num("Concentrazione finale (mol/L)",c2,"Le moli di soluto non cambiano.",[[c1*V2/V1,"Diluendo la concentrazione deve diminuire."]]),
+  num("Fattore di diluizione",V2/V1,"Volume finale diviso volume prelevato.")]})});
+[["KNO₃",100,0.200,300,0.600],["NaCl",250,0.100,250,0.500],["KCl",50,1.00,200,0.250],["NaOH",40,0.500,60,0.250],["HCl",150,0.100,100,0.350],["K₂SO₄",200,0.0500,300,0.200],["NH₄NO₃",20,2.00,80,0.500],["glucosio",500,0.100,250,0.400]].forEach(([f,V1,c1,V2,c2])=>{const c=(V1*c1+V2*c2)/(V1+V2);
+  L6.push({text:"Si mescolano "+dv(V1)+" mL di "+f+" "+d3(c1)+" M e "+dv(V2)+" mL di "+f+" "+d3(c2)+" M (volumi additivi).",qs:[
+  num("Concentrazione finale (mol/L)",c,"Somma le moli e dividi per il volume totale.",Math.abs((c1+c2)/2-c)>c*0.01?[[(c1+c2)/2,"La media semplice vale solo a volumi uguali."]]:[])]})});
+[["CaCl₂",2,100,0.100,"NaCl",1,100,0.200],["MgCl₂",2,50,0.200,"KCl",1,150,0.100],["AlCl₃",3,20,0.500,"NaCl",1,80,0.250],["CaCl₂",2,200,0.0500,"KCl",1,300,0.100],["BaCl₂",2,25,0.400,"HCl",1,75,0.200],["FeCl₃",3,50,0.100,"CaCl₂",2,50,0.100],["MgCl₂",2,120,0.250,"NaCl",1,80,0.500]].forEach(([A,a,V1,c1,B,b,V2,c2])=>{const c=(a*V1*c1+b*V2*c2)/(V1+V2);
+  L6.push({text:"Si mescolano "+dv(V1)+" mL di "+A+" "+d3(c1)+" M e "+dv(V2)+" mL di "+B+" "+d3(c2)+" M (volumi additivi).",qs:[
+  num("Concentrazione finale di Cl⁻ (mol/L)",c,"Conta quanti Cl⁻ libera ogni sale, somma le moli, dividi per il volume totale.",[[(V1*c1+V2*c2)/(V1+V2),"Hai dimenticato che un sale può liberare più di un Cl⁻."]])]})});
+const L=[["1. Mole",L1],["2. Composizione",L2],["3. Reazioni",L3],["4. Limitante e resa",L4],["5. Soluzioni",L5],["6. Diluizioni",L6]].map(([name,ex])=>({name,ex}));
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;$("text").innerHTML=e.text;
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><label for="q${k}">${q.label}</label>${q.opts?`<select id="q${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" inputmode="decimal" autocomplete="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("")}
+function check(){L[cur].ex[n].qs.forEach((q,k)=>{const s=$("q"+k).value.trim(),f=$("f"+k);let ok=false,msg;
+  if(q.opts){ok=s===q.val;msg=ok?"Corretto.":q.hint}
+  else{const v=Number(s.replace(",",".").replace("−","-"));
+    if(!s||!isFinite(v))msg="Inserisci un numero.";
+    else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=Math.abs(t[0])*0.006);
+      msg=ok?"Corretto (valore calcolato: "+s3(q.val)+").":tr?tr[1]:q.hint}}
+  f.textContent=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no")})}
+L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));$("go").onclick=check;load(0,0);
+}
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>

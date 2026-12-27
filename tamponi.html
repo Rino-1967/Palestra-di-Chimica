@@ -46,6 +46,7 @@ function pH(acid,ca,cb){let lo=-1,hi=15;for(let i=0;i<60;i++){const m=(lo+hi)/2,
 const num=(label,val,tol,hint,traps)=>({label,val,tol,hint,traps:traps||[]});
 const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
 const it=(x,d)=>x.toFixed(d).replace(".",",");
+const tol2=(v,rel)=>Math.max(v*rel,0.5*10**(Math.floor(Math.log10(v))-1))*1.0001;
 const YES="Sì, è un tampone", NO="No";
 // couples: acid, conjugate base, pKa
 const C={ac:["CH₃COOH","CH₃COONa",4.76],fo:["HCOOH","HCOONa",3.75],pr:["C₂H₅COOH","C₂H₅COONa",4.87],
@@ -93,8 +94,8 @@ const L4=Array.from({length:30},(_,i)=>{const j=i%5,k=K[j],d=[0.24,-0.20,0.35,-0
   const T=+(k[1]+d).toFixed(2),V=[1.00,0.500,2.00,0.250][i%4],c=[0.200,0.100,0.500,0.300][(i+Math.floor(i/4))%4],r=10**(T-k[1]),n=c*V*r/(1+r);
   return {text:"Devi preparare "+it(V,V<1?3:2)+" L di tampone a pH "+it(T,2)+" con concentrazione totale (acido + base) "+it(c,3)+" M.",
   qs:[sel("Quale coppia scegli?",[K[(j+4)%5],k,K[(j+1)%5]].sort((p,q)=>p[1]-q[1]).map(name4),name4(k),"Il pKa deve essere vicino al pH richiesto."),
-      num("Rapporto [base]/[acido] (tre cifre significative)",r,Math.max(0.01,r*0.015),"Ricava il rapporto da Henderson–Hasselbalch.",Math.abs(1/r-r)>0.1?[[1/r,"Hai calcolato [acido]/[base]."]]:[]),
-      num("Moli di base coniugata (tre cifre significative)",n,n*0.012,"Il rapporto e le moli totali (concentrazione × volume) sono due equazioni.")]}});
+      num("Rapporto [base]/[acido] (due cifre significative)",r,tol2(r,0.015),"Ricava il rapporto da Henderson–Hasselbalch.",Math.abs(1/r-r)>0.1?[[1/r,"Hai calcolato [acido]/[base]."]]:[]),
+      num("Moli di base coniugata (due cifre significative)",n,tol2(n,0.012),"Il rapporto e le moli totali (concentrazione × volume) sono due equazioni.")]}});
 // Level 5
 const L5=Array.from({length:30},(_,i)=>{const c=C[["ac","fo","pr","nh","p2"][i%5]],[a,b]=[[0.10,0.10],[0.20,0.20],[0.50,0.50],[0.20,0.10],[0.10,0.20],[0.30,0.30]][i%6];
   const F_=[5,10,2,4,8][(i+Math.floor(i/5))%5],D=i%4<2?1:0.5,acidAdd=i%2===0,r=(b/a)*10**(acidAdd?-D:D);
@@ -103,7 +104,7 @@ const L5=Array.from({length:30},(_,i)=>{const c=C[["ac","fo","pr","nh","p2"][i%5
   return {text:"Tampone: "+c[0]+" "+it(a,2)+" M + "+c[1]+" "+it(b,2)+" M (pKa = "+it(c[2],2)+").",
   qs:[num("Il tampone viene diluito "+F_+" volte. Nuovo pH?",exact(c[2],a/F_,b/F_),0.05,"Come cambia il rapporto [base]/[acido] con la diluizione?"),
       sel("Quale di questi tamponi della stessa coppia resiste meglio alle aggiunte?",opts,opts[1],"Contano la concentrazione totale e il rapporto tra le due specie."),
-      num("Moli di "+(acidAdd?"HCl che abbassano":"NaOH che alzano")+" il pH di "+it(D,1)+" unità in 1,00 L di tampone (tre cifre significative)",x,x*0.012,"Ricava il rapporto [base]/[acido] al nuovo pH, poi scrivi le moli dopo la reazione con x mol.")]}});
+      num("Moli di "+(acidAdd?"HCl che abbassano":"NaOH che alzano")+" il pH di "+it(D,2)+" unità in 1,00 L di tampone (due cifre significative)",x,tol2(x,0.012),"Ricava il rapporto [base]/[acido] al nuovo pH, poi scrivi le moli dopo la reazione con x mol.")]}});
 // Level 6
 const NOTE=" Trascura le attività (in laboratorio, a queste concentrazioni, il pH misurato può differire di alcuni decimi).";
 const S={p:[2.14,7.20,12.36],c:[6.35,10.33],s:[1.81,7.20]};
@@ -138,7 +139,7 @@ function check(){const e=L[cur].ex[n];let all=true;e.qs.forEach((q,k)=>{const s=
   else{const v=Number(s.replace(",",".").replace("−","-"));
     if(!s||!isFinite(v))msg="Inserisci un numero.";
     else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=q.tol);
-      msg=ok?"Corretto"+(q.tol>=0.01?" (valore calcolato: "+(q.val<1?q.val.toPrecision(3).replace(".",","):fmt(q.val))+")":"")+".":tr?tr[1]:q.hint}}
+      msg=ok?"Corretto"+(q.tol>=0.01?" (valore calcolato: "+(q.label.includes("due cifre")?Number(q.val.toPrecision(2)).toString().replace(".",","):q.val<1?q.val.toPrecision(3).replace(".",","):fmt(q.val))+")":"")+".":tr?tr[1]:q.hint}}
   f.textContent=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no");all=all&&ok});
   if(all&&e.curve)draw(e.curve)}
 L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
