@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equilibrio chimico</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+.lab{margin-bottom:6px}.rad{display:flex !important;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer}.q .rad input{width:auto}.ex{display:flex;align-items:center;gap:6px;overflow-x:auto}.fr{display:inline-flex;flex-direction:column;text-align:center}.fr>span:first-child{border-bottom:1px solid var(--fg);padding:0 6px}.fr>span+span{padding:0 6px}sub.sp{font-size:.78em}.sp sub{font-size:.8em}#help{font-size:.85rem;opacity:.75;margin:0 0 10px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a>
+<h1>Equilibrio chimico</h1>
+<div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<p id="help">Numeri molto piccoli o grandi: scrivi per esempio 1,8e-5 oppure 1,8x10^-5.</p>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const SUBD="₀₁₂₃₄₅₆₇₈₉", SUPD="⁰¹²³⁴⁵⁶⁷⁸⁹";
+const supn=n=>(n<0?"⁻":"")+[...String(Math.abs(n))].map(c=>SUPD[+c]).join("");
+// three significant figures, scientific notation outside 0.01–9999
+function s3(x){if(x===0)return"0";const a=Math.abs(x);
+  if(a>=0.01&&a<9999.5){return (a>=999.5?String(Math.round(x)):x.toPrecision(3)).replace(".",",")}
+  const [m,e]=x.toExponential(2).split("e");return m.replace(".",",")+"·10"+supn(+e)}
+const r3=x=>Number(x.toPrecision(3));
+function parseNum(s){s=s.trim().replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-");
+  s=s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>"^"+[...m].map(c=>c==="⁻"?"-":SUPD.indexOf(c)).join(""));
+  const m=s.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:(?:[eE]|[x×*·.]10\^?)([+-]?\d+))?$/);
+  if(m)return Number(m[1])*Math.pow(10,m[2]?+m[2]:0);
+  const p=s.match(/^10\^([+-]?\d+)$/);return p?Math.pow(10,+p[1]):NaN}
+const num=(label,v,hint,traps)=>({label:label+" (tre cifre significative)",val:v,tol:Math.abs(v)*0.011,hint,traps:traps||[]});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const RG=0.08314;
+// reactions: species are [coefficient, formula, phase]
+const R={};
+const def=(id,l,r,K,T,dH)=>R[id]={l,r,K,T,dH};
+const sp=s=>s.split(" + ").map(t=>{const m=t.match(/^(\d*)(.+)\((g|aq|s|l)\)$/);return{c:m[1]?+m[1]:1,f:m[2],p:m[3]}});
+const rx=(id,eq,K,T,dH)=>{const[l,r]=eq.split(" ⇌ ");def(id,sp(l),sp(r),K,T,dH)};
+rx("hi","H₂(g) + I₂(g) ⇌ 2HI(g)",54.3,"430 °C",0);
+rx("n2o4","N₂O₄(g) ⇌ 2NO₂(g)",4.61e-3,"25 °C",1);
+rx("nh3","N₂(g) + 3H₂(g) ⇌ 2NH₃(g)",0.500,"400 °C",-1);
+rx("wgs","CO(g) + H₂O(g) ⇌ CO₂(g) + H₂(g)",5.10,"800 K",-1);
+rx("so3","2SO₂(g) + O₂(g) ⇌ 2SO₃(g)",280,"1000 K",-1);
+rx("pcl5","PCl₅(g) ⇌ PCl₃(g) + Cl₂(g)",0.0420,"250 °C",1);
+rx("no","N₂(g) + O₂(g) ⇌ 2NO(g)",4.10e-4,"2000 °C",1);
+rx("meoh","CO(g) + 2H₂(g) ⇌ CH₃OH(g)",10.5,"500 K",-1);
+rx("cocl2","CO(g) + Cl₂(g) ⇌ COCl₂(g)",4.57e9,"100 °C",-1);
+rx("no2","2NO(g) + O₂(g) ⇌ 2NO₂(g)",null,"",-1);
+rx("ch4","CH₄(g) + H₂O(g) ⇌ CO(g) + 3H₂(g)",null,"",1);
+rx("h2o","2H₂(g) + O₂(g) ⇌ 2H₂O(g)",null,"",-1);
+rx("deacon","4HCl(g) + O₂(g) ⇌ 2Cl₂(g) + 2H₂O(g)",null,"",-1);
+rx("caco3","CaCO₃(s) ⇌ CaO(s) + CO₂(g)",null,"",1);
+rx("boud","C(s) + CO₂(g) ⇌ 2CO(g)",null,"",1);
+rx("nh4hs","NH₄HS(s) ⇌ NH₃(g) + H₂S(g)",null,"",1);
+rx("fe3o4","Fe₃O₄(s) + 4H₂(g) ⇌ 3Fe(s) + 4H₂O(g)",null,"",0);
+rx("cw","C(s) + H₂O(g) ⇌ CO(g) + H₂(g)",null,"",1);
+rx("nh4cl","NH₄Cl(s) ⇌ NH₃(g) + HCl(g)",null,"",1);
+rx("fescn","Fe³⁺(aq) + SCN⁻(aq) ⇌ FeSCN²⁺(aq)",null,"",-1);
+rx("agnh3","Ag⁺(aq) + 2NH₃(aq) ⇌ Ag(NH₃)₂⁺(aq)",null,"",-1);
+rx("caf2","CaF₂(s) ⇌ Ca²⁺(aq) + 2F⁻(aq)",null,"",1);
+rx("caoh2","Ca(OH)₂(s) ⇌ Ca²⁺(aq) + 2OH⁻(aq)",null,"",-1);
+rx("ag2cro4","Ag₂CrO₄(s) ⇌ 2Ag⁺(aq) + CrO₄²⁻(aq)",null,"",1);
+rx("chrom","2CrO₄²⁻(aq) + 2H⁺(aq) ⇌ Cr₂O₇²⁻(aq) + H₂O(l)",null,"",0);
+rx("hac","CH₃COOH(aq) + H₂O(l) ⇌ CH₃COO⁻(aq) + H₃O⁺(aq)",null,"",0);
+rx("nh3w","NH₃(aq) + H₂O(l) ⇌ NH₄⁺(aq) + OH⁻(aq)",null,"",0);
+rx("cu","Cu(s) + 2Ag⁺(aq) ⇌ Cu²⁺(aq) + 2Ag(s)",null,"",-1);
+rx("zn","Zn(s) + 2H⁺(aq) ⇌ Zn²⁺(aq) + H₂(g)",null,"",-1);
+rx("co2w","CO₂(g) + H₂O(l) ⇌ H₂CO₃(aq)",null,"",-1);
+const TK={"430 °C":703,"25 °C":298,"400 °C":673,"800 K":800,"1000 K":1000,"250 °C":523,"2000 °C":2273,"500 K":500,"100 °C":373};
+const gas=id=>[...R[id].l,...R[id].r].every(s=>s.p==="g");
+const dng=r=>r.r.reduce((t,s)=>t+(s.p==="g"?s.c:0),0)-r.l.reduce((t,s)=>t+(s.p==="g"?s.c:0),0);
+Object.values(R).forEach(r=>{if(r.K&&r.T){r.TK=TK[r.T];r.Kp=r3(r.K*Math.pow(RG*r.TK,dng(r)))}});
+const toP=(r,C)=>{const o={};for(const f in C)o[f]=r3(C[f]*RG*r.TK);return o};
+const side=a=>a.map(s=>(s.c>1?s.c:"")+s.f+"("+s.p+")").join(" + ");
+const eqn=r=>side(r.l)+" ⇌ "+side(r.r);
+const inK=s=>s.p==="g"||s.p==="aq";
+const dn=r=>r.r.filter(s=>s.p==="g").reduce((t,s)=>t+s.c,0)-r.l.filter(s=>s.p==="g").reduce((t,s)=>t+s.c,0);
+// ---------- 1. expression of K ----------
+const sym=s=>s.p==="g"?"p("+s.f+")":"["+s.f+"]";
+const term=(s,c)=>sym(s)+((c===undefined?s.c:c)>1?supn(c===undefined?s.c:c):"");
+const frac=(n,d)=>!d?`<span>${n}</span>`:`<span class="fr"><span>${n||"1"}</span><span>${d}</span></span>`;
+const prod=(a,fc)=>a.map(s=>fc?fc(s):term(s)).join("");
+const plus=a=>a.map(s=>(s.c>1?s.c:"")+sym(s)).join(" + ");
+function exprQ(r){const num_=r.r.filter(inK),den=r.l.filter(inK);
+  const right=frac(prod(num_),prod(den));
+  const wrong=[frac(prod(den),prod(num_)),
+    frac(prod(num_,s=>term(s,1)),prod(den,s=>term(s,1))),
+    frac(plus(num_),plus(den)),
+    frac(prod(num_,s=>(s.c>1?s.c:"")+sym(s)),prod(den,s=>(s.c>1?s.c:"")+sym(s))),
+    frac(prod(r.r),prod(r.l))];
+  const out=[right];for(const w of wrong){if(out.length<4&&!out.includes(w))out.push(w)}
+  return {right,opts:out}}
+const hetero=r=>[...r.l,...r.r].some(s=>!inK(s));
+const L1=Object.values(R).map((r,i)=>{const q=exprQ(r);
+  const k=(i*7+3)%q.opts.length;const o=q.opts.slice(1);o.splice(k,0,q.right);
+  return {text:"Scrivi l'espressione della costante di equilibrio K per la reazione:<br><b>"+eqn(r)+"</b>",qs:[
+  {label:"Quale espressione è corretta?",radio:true,opts:o,val:q.right,hint:"Prodotti al numeratore, reagenti al denominatore, ciascuno elevato al suo coefficiente."+(hetero(r)?" Solidi e liquidi puri (e l'acqua solvente) non compaiono.":"")+" Per i gas si usano le pressioni parziali, per i soluti le concentrazioni."}]}});
+// ---------- 2. K from equilibrium concentrations ----------
+const conc=(s)=>s.f;
+const Qof=(r,C)=>r.r.filter(inK).reduce((t,s)=>t*Math.pow(C[s.f],s.c),1)/r.l.filter(inK).reduce((t,s)=>t*Math.pow(C[s.f],s.c),1);
+const species=r=>[...r.l,...r.r].filter(inK);
+// pick concentrations for all species but one, obtain the last from K
+function eqSet(r,given,K){const C={...given};const all=species(r),x=all.find(s=>!(s.f in C));
+  const isR=r.r.includes(x);let p=1,d=1;r.r.filter(inK).forEach(s=>{if(s!==x)p*=Math.pow(C[s.f],s.c)});r.l.filter(inK).forEach(s=>{if(s!==x)d*=Math.pow(C[s.f],s.c)});
+  C[x.f]=r3(Math.pow(isR?K*d/p:p/(K*d),1/x.c));return C}
+const listC=(r,C)=>species(r).map(s=>"["+s.f+"] = "+s3(C[s.f])+" mol/L").join("; ");
+const D2=[["hi",{"H₂":0.110,"I₂":0.110}],["hi",{"H₂":0.228,"I₂":0.0450}],["hi",{"HI":0.490,"H₂":0.0400}],["n2o4",{"N₂O₄":0.643}],["n2o4",{"N₂O₄":0.0917}],["n2o4",{"N₂O₄":0.448}],["nh3",{"N₂":0.683,"H₂":0.800}],["nh3",{"N₂":0.250,"H₂":1.20}],["nh3",{"N₂":1.10,"H₂":0.450}],["wgs",{"CO":0.150,"H₂O":0.250,"H₂":0.400}],["wgs",{"CO":0.300,"H₂O":0.300,"CO₂":0.600}],["so3",{"SO₂":0.0500,"O₂":0.0800}],["so3",{"SO₂":0.120,"O₂":0.0500}],["pcl5",{"PCl₅":0.350,"Cl₂":0.100}],["pcl5",{"PCl₅":0.800,"PCl₃":0.150}],["no",{"N₂":0.780,"O₂":0.210}],["meoh",{"CO":0.0500,"H₂":0.200}],["meoh",{"CO":0.160,"H₂":0.310}],["wgs",{"CO":0.0450,"H₂O":0.0860,"H₂":0.120}]];
+const listP=(r,C)=>species(r).map(s=>"p("+s.f+") = "+s3(C[s.f])+" bar").join("; ");
+const L2=D2.map(([id,g])=>{const r=R[id],P=eqSet(r,toP(r,g),r.Kp),K=Qof(r,P),noexp=r.r.reduce((t,s)=>t*P[s.f],1)/r.l.reduce((t,s)=>t*P[s.f],1);
+  return {text:"Per la reazione <b>"+eqn(r)+"</b> a "+r.T+" si misurano all'equilibrio le pressioni parziali:<br>"+listP(r,P)+".",qs:[
+  num("K<sub>p</sub> (pressioni in bar, stato standard 1 bar)",K,"Prodotti su reagenti, ogni pressione parziale elevata al suo coefficiente.",[[1/K,"Hai invertito numeratore e denominatore."]].concat(Math.abs(noexp/K-1)>0.02?[[noexp,"Hai dimenticato gli esponenti."]]:[]))]}});
+// moles and volume
+[["hi",{"H₂":0.0520,"I₂":0.210},2.00],["nh3",{"N₂":0.400,"H₂":0.600},5.00],["pcl5",{"PCl₅":0.220,"Cl₂":0.0600},4.00],["so3",{"SO₂":0.0350,"O₂":0.110},10.0],["wgs",{"CO":0.200,"H₂O":0.110,"CO₂":0.340},2.50],["meoh",{"CO":0.0900,"H₂":0.240},0.500]].forEach(([id,g,V])=>{const r=R[id],C=eqSet(r,g,r.K),N={},P={};species(r).forEach(s=>{N[s.f]=r3(C[s.f]*V);P[s.f]=N[s.f]*RG*r.TK/V});const K=Qof(r,P),wr=Qof(r,N);
+  L2.push({text:"Per la reazione <b>"+eqn(r)+"</b> a "+r.TK+" K, in un recipiente di "+s3(V)+" L si trovano all'equilibrio: "+species(r).map(s=>s3(N[s.f])+" mol di "+s.f).join(", ")+".<br>R = 0,08314 L·bar/(mol·K).",qs:[
+  num("K<sub>p</sub> (pressioni in bar)",K,"Calcola prima ogni pressione parziale: p = nRT/V.",Math.abs(wr/K-1)>0.02?[[wr,"Hai usato le moli: nella K<sub>p</sub> vanno le pressioni parziali."]]:[])]})});
+// solutes: concentrations
+const sol=(id,K)=>({...R[id],K});
+const iso=(a,b)=>({l:[{c:1,f:a,p:"aq"}],r:[{c:1,f:b,p:"aq"}]});
+[[sol("fescn",138),{"Fe³⁺":0.00600,"SCN⁻":0.00400}],[sol("fescn",138),{"Fe³⁺":0.0500,"SCN⁻":0.00200}],[sol("hac",1.80e-5),{"CH₃COOH":0.100,"CH₃COO⁻":0.00134}],[sol("nh3w",1.80e-5),{"NH₃":0.200,"NH₄⁺":0.00190}],[sol("agnh3",1.60e7),{"Ag⁺":1.00e-5,"NH₃":0.100}],[{...iso("glucosio 6-fosfato","fruttosio 6-fosfato"),K:0.500},{"glucosio 6-fosfato":0.0830}],[{...iso("butano","isobutano"),K:2.50},{"butano":0.120}],[{...iso("3-fosfoglicerato","2-fosfoglicerato"),K:0.170},{"3-fosfoglicerato":0.0520}]].forEach(([r,g])=>{const C=eqSet(r,g,r.K),K=Qof(r,C);
+  L2.push({text:"Per l'equilibrio in soluzione <b>"+eqn(r)+"</b> si misurano:<br>"+listC(r,C)+".",qs:[
+  num("K<sub>c</sub>",K,"In soluzione si usano le concentrazioni; il solvente non compare.",[[1/K,"Hai invertito numeratore e denominatore."]])]})});
+// Kp from partial pressures
+[["n2o4",{"N₂O₄":0.850,"NO₂":0.355}],["nh3",{"N₂":4.20,"H₂":12.5,"NH₃":1.55}],["so3",{"SO₂":0.300,"O₂":0.450,"SO₃":0.980}],["pcl5",{"PCl₅":0.620,"PCl₃":0.860,"Cl₂":0.860}],["wgs",{"CO":1.30,"H₂O":0.800,"CO₂":2.10,"H₂":2.10}],["meoh",{"CO":2.50,"H₂":6.00,"CH₃OH":0.560}],["no2",{"NO":0.240,"O₂":0.350,"NO₂":1.70}]].forEach(([id,P])=>{const r=R[id],K=Qof(r,P);
+  L2.push({text:"Per la reazione <b>"+eqn(r)+"</b> si misurano all'equilibrio le pressioni parziali:<br>"+listP(r,P)+".",qs:[
+  num("K<sub>p</sub> (pressioni in bar, stato standard 1 bar)",K,"Come per K<sub>c</sub>, ma con le pressioni parziali.",[[1/K,"Hai invertito numeratore e denominatore."]])]})});
+// ---------- 3. reaction quotient ----------
+const DIR=["Verso i prodotti","Verso i reagenti","È già all'equilibrio"];
+const D3=[["hi",{"H₂":0.100,"I₂":0.100,"HI":0.100}],["hi",{"H₂":0.0100,"I₂":0.0200,"HI":0.500}],["hi",{"H₂":0.100,"I₂":0.100,"HI":0.737}],["hi",{"H₂":0.250,"I₂":0.0500,"HI":0.300}],["n2o4",{"N₂O₄":0.200,"NO₂":0.100}],["n2o4",{"N₂O₄":0.500,"NO₂":0.0200}],["n2o4",{"N₂O₄":1.00,"NO₂":0.0679}],["nh3",{"N₂":0.500,"H₂":0.500,"NH₃":0.500}],["nh3",{"N₂":1.00,"H₂":2.00,"NH₃":0.100}],["nh3",{"N₂":0.500,"H₂":1.00,"NH₃":0.500}],["wgs",{"CO":0.100,"H₂O":0.100,"CO₂":0.500,"H₂":0.500}],["wgs",{"CO":0.200,"H₂O":0.200,"CO₂":0.300,"H₂":0.300}],["wgs",{"CO":0.100,"H₂O":0.200,"CO₂":0.340,"H₂":0.300}],["so3",{"SO₂":0.100,"O₂":0.100,"SO₃":0.100}],["so3",{"SO₂":0.0200,"O₂":0.0100,"SO₃":0.200}],["so3",{"SO₂":0.0500,"O₂":0.200,"SO₃":0.374}],["pcl5",{"PCl₅":0.500,"PCl₃":0.300,"Cl₂":0.300}],["pcl5",{"PCl₅":0.600,"PCl₃":0.100,"Cl₂":0.100}],["pcl5",{"PCl₅":1.50,"PCl₃":0.251,"Cl₂":0.251}],["no",{"N₂":0.500,"O₂":0.500,"NO":0.100}],["no",{"N₂":0.800,"O₂":0.200,"NO":0.00100}],["meoh",{"CO":0.100,"H₂":0.100,"CH₃OH":0.100}],["meoh",{"CO":0.500,"H₂":0.800,"CH₃OH":0.200}],["meoh",{"CO":0.200,"H₂":0.300,"CH₃OH":0.189}]];
+const where=(r,Q,K)=>Math.abs(Q/K-1)<0.012?DIR[2]:Q<K?DIR[0]:DIR[1];
+const qq=(text,Q,d)=>({text,qs:[
+  num("Quoziente di reazione Q",Q,"Q ha la stessa espressione di K, ma con i valori di quell'istante.",Math.abs(1/Q-Q)>0.03*Q?[[1/Q,"Hai invertito numeratore e denominatore."]]:[]),
+  sel("Da che parte procede la reazione?",DIR,d,"Se Q < K mancano prodotti; se Q > K ce ne sono troppi.")]});
+const L3=D3.map(([id,C])=>{const r=R[id],P=toP(r,C),Q=Qof(r,P);
+  return qq("Per la reazione <b>"+eqn(r)+"</b> a "+r.T+" è K<sub>p</sub> = "+s3(r.Kp)+" (bar). In un dato istante: "+listP(r,P)+".",Q,where(r,Q,r.Kp))});
+[["fescn",138,{"Fe³⁺":0.0100,"SCN⁻":0.0100,"FeSCN²⁺":0.00100}],["fescn",138,{"Fe³⁺":0.00200,"SCN⁻":0.00100,"FeSCN²⁺":0.00300}],["nh3w",1.80e-5,{"NH₃":0.100,"NH₄⁺":0.0100,"OH⁻":0.0100}],["hac",1.80e-5,{"CH₃COOH":0.500,"CH₃COO⁻":0.00100,"H₃O⁺":0.00100}],["agnh3",1.60e7,{"Ag⁺":0.00100,"NH₃":0.100,"Ag(NH₃)₂⁺":0.0100}]].forEach(([id,K,C])=>{const r=R[id],Q=Qof(r,C);
+  L3.push(qq("Per l'equilibrio in soluzione <b>"+eqn(r)+"</b> è K<sub>c</sub> = "+s3(K)+". In un dato istante: "+listC(r,C)+".",Q,where(r,Q,K)))});
+// ---------- 4. Kp and Kc ----------
+const L4=[];
+[["n2o4",4.61e-3,298],["n2o4",0.210,373],["nh3",0.500,673],["nh3",0.0600,773],["so3",280,1000],["pcl5",0.0420,523],["meoh",10.5,500],["cocl2",4.57e9,373],["wgs",5.10,800],["hi",54.3,703],["no",4.10e-4,2270],["ch4",3.80e-3,1000],["boud",0.0229,1000],["caco3",0.0105,1100],["nh4hs",1.81e-4,298]].forEach(([id,Kc,T])=>{const r=R[id],n=dn(r),Kp=Kc*Math.pow(RG*T,n);
+  L4.push({text:"Per la reazione <b>"+eqn(r)+"</b> a "+T+" K è K<sub>c</sub> = "+s3(Kc)+".<br>R = 0,08314 L·bar/(mol·K); pressioni in bar.",qs:[
+  sel("Δn dei gas (prodotti − reagenti)",["−2","−1","0","+1","+2"],n>0?"+"+n:n<0?"−"+(-n):"0","Conta solo le moli gassose, con i coefficienti."),
+  num("K<sub>p</sub>",Kp,"K<sub>p</sub> = K<sub>c</sub>(RT)<sup>Δn</sup>.",n?[[Kc*Math.pow(RG*T,-n),"Hai sbagliato il segno di Δn."],[Kc,"Se Δn non è zero, K<sub>p</sub> è diversa da K<sub>c</sub>."]]:[])]})});
+[["n2o4",0.114,298],["nh3",1.64e-4,673],["so3",3.40,1000],["pcl5",1.80,523],["meoh",6.10e-3,500],["no2",2.20e12,298],["ch4",26.0,1000],["boud",1.90,1000],["cocl2",1.49e8,373],["nh4cl",0.250,612],["fe3o4",0.0350,700],["cw",38.0,1200],["deacon",10.5,700],["h2o",1.90e10,1600],["hi",54.3,703]].forEach(([id,Kp,T])=>{const r=R[id],n=dn(r),Kc=Kp*Math.pow(RG*T,-n);
+  L4.push({text:"Per la reazione <b>"+eqn(r)+"</b> a "+T+" K è K<sub>p</sub> = "+s3(Kp)+" (pressioni in bar).<br>R = 0,08314 L·bar/(mol·K).",qs:[
+  num("K<sub>c</sub>",Kc,"K<sub>c</sub> = K<sub>p</sub>(RT)<sup>−Δn</sup>, contando solo i gas.",n?[[Kp*Math.pow(RG*T,n),"Hai sbagliato il segno dell'esponente."]]:[])]})});
+// ---------- 5. manipulating K ----------
+const L5=[];
+const scale=(a,k)=>a.map(s=>({...s,c:s.c*k}));
+const cs=a=>a.map(s=>({...s}));
+const show=a=>a.map(s=>(s.c===1?"":s.c===0.5?"½ ":s.c===1.5?"³⁄₂ ":s.c)+s.f+"("+s.p+")").join(" + ");
+const eqs=(l,r)=>show(l)+" ⇌ "+show(r);
+[["hi",-1],["hi",0.5],["n2o4",-1],["n2o4",0.5],["nh3",-1],["nh3",0.5],["nh3",2],["wgs",-1],["wgs",2],["so3",0.5],["so3",-1],["so3",-0.5],["pcl5",-1],["pcl5",2],["no",0.5],["no",-1],["meoh",-1],["meoh",2],["nh3",-0.5],["hi",-2]].forEach(([id,k])=>{const r=R[id],K=Math.pow(r.Kp,k),l=k>0?scale(r.l,k):scale(r.r,-k),rr=k>0?scale(r.r,k):scale(r.l,-k);
+  const tr=[];const a=Math.abs(k);
+  if(k<0)tr.push([Math.pow(r.Kp,a),"Hai dimenticato che invertendo la reazione K diventa 1/K."]);
+  if(a!==1){tr.push([r.Kp*k,"Il fattore non moltiplica K: diventa l'esponente di K."]);if(k<0)tr.push([1/r.Kp,"Oltre a invertire devi elevare K al fattore."])}
+  L5.push({text:"A "+r.T+", per <b>"+eqn(r)+"</b> è K<sub>p</sub> = "+s3(r.Kp)+".",qs:[
+  num("K per la reazione<br><b>"+eqs(l,rr)+"</b><br>",K,"Reazione invertita: 1/K. Coefficienti moltiplicati per n: K elevata a n.",tr)]})});
+[["C(s) + CO₂(g) ⇌ 2CO(g)",1.90,"2CO(g) + O₂(g) ⇌ 2CO₂(g)",2.60e20,"2C(s) + O₂(g) ⇌ 2CO(g)","sq"],
+["N₂(g) + O₂(g) ⇌ 2NO(g)",4.10e-31,"2NO(g) + O₂(g) ⇌ 2NO₂(g)",2.40e12,"N₂(g) + 2O₂(g) ⇌ 2NO₂(g)","m"],
+["H₂S(aq) ⇌ H⁺(aq) + HS⁻(aq)",9.50e-8,"HS⁻(aq) ⇌ H⁺(aq) + S²⁻(aq)",1.00e-19,"H₂S(aq) ⇌ 2H⁺(aq) + S²⁻(aq)","m"],
+["H₂CO₃(aq) ⇌ H⁺(aq) + HCO₃⁻(aq)",4.30e-7,"HCO₃⁻(aq) ⇌ H⁺(aq) + CO₃²⁻(aq)",4.80e-11,"H₂CO₃(aq) ⇌ 2H⁺(aq) + CO₃²⁻(aq)","m"],
+["AgCl(s) ⇌ Ag⁺(aq) + Cl⁻(aq)",1.80e-10,"Ag⁺(aq) + 2NH₃(aq) ⇌ Ag(NH₃)₂⁺(aq)",1.60e7,"AgCl(s) + 2NH₃(aq) ⇌ Ag(NH₃)₂⁺(aq) + Cl⁻(aq)","m"],
+["CO(g) + H₂O(g) ⇌ CO₂(g) + H₂(g)",5.10,"CO(g) + 2H₂(g) ⇌ CH₃OH(g)",10.5,"CO₂(g) + 3H₂(g) ⇌ CH₃OH(g) + H₂O(g)","inv1"],
+["SO₂(g) + NO₂(g) ⇌ SO₃(g) + NO(g)",85.0,"2NO(g) + O₂(g) ⇌ 2NO₂(g)",38.0,"2SO₂(g) + O₂(g) ⇌ 2SO₃(g)","sq"],
+["NH₃(aq) + H₂O(l) ⇌ NH₄⁺(aq) + OH⁻(aq)",1.80e-5,"H₂O(l) ⇌ H⁺(aq) + OH⁻(aq)",1.00e-14,"NH₃(aq) + H⁺(aq) ⇌ NH₄⁺(aq)","inv2"],
+["CH₃COOH(aq) ⇌ CH₃COO⁻(aq) + H⁺(aq)",1.80e-5,"H₂O(l) ⇌ H⁺(aq) + OH⁻(aq)",1.00e-14,"CH₃COOH(aq) + OH⁻(aq) ⇌ CH₃COO⁻(aq) + H₂O(l)","inv2"],
+["CaCO₃(s) ⇌ Ca²⁺(aq) + CO₃²⁻(aq)",3.30e-9,"HCO₃⁻(aq) ⇌ H⁺(aq) + CO₃²⁻(aq)",4.80e-11,"CaCO₃(s) + H⁺(aq) ⇌ Ca²⁺(aq) + HCO₃⁻(aq)","inv2"]].forEach(([e1,K1,e2,K2,e3,m])=>{
+  const K={m:K1*K2,sq:K1*K1*K2,inv1:K2/K1,inv2:K1/K2}[m];
+  const tr=[[K1+K2,"Sommando le reazioni le costanti si moltiplicano, non si sommano."],[K1*K2,"Controlla se una delle due reazioni va invertita o raddoppiata."]].filter(t=>Math.abs(t[0]/K-1)>0.02);
+  L5.push({text:"Alla stessa temperatura sono date:<br>(1) <b>"+e1+"</b>, K₁ = "+s3(K1)+"<br>(2) <b>"+e2+"</b>, K₂ = "+s3(K2),qs:[
+  num("K per la reazione<br><b>"+e3+"</b><br>",K,"Combina (1) e (2) per ottenere la reazione richiesta: somma → prodotto delle K; inversione → 1/K; coefficienti raddoppiati → K².",tr)]})});
+// ---------- 6. equilibrium concentrations ----------
+const L6=[];
+// solve for the extent x by bisection: ln Q(x) increases monotonically
+function solve(r,c0,K){let lo=-Infinity,hi=Infinity;r.l.filter(inK).forEach(s=>hi=Math.min(hi,(c0[s.f]||0)/s.c));r.r.filter(inK).forEach(s=>lo=Math.max(lo,-(c0[s.f]||0)/s.c));
+  if(!isFinite(hi))hi=1e3;
+  const f=x=>r.r.filter(inK).reduce((t,s)=>t+s.c*Math.log((c0[s.f]||0)+s.c*x),0)-r.l.filter(inK).reduce((t,s)=>t+s.c*Math.log((c0[s.f]||0)-s.c*x),0)-Math.log(K);
+  for(let i=0;i<200;i++){const m=(lo+hi)/2;if(f(m)>0)hi=m;else lo=m}
+  const x=(lo+hi)/2,C={};r.l.filter(inK).forEach(s=>C[s.f]=(c0[s.f]||0)-s.c*x);r.r.filter(inK).forEach(s=>C[s.f]=(c0[s.f]||0)+s.c*x);return C}
+const AB=(a,b)=>({l:[{c:1,f:a,p:"aq"}],r:[{c:1,f:b,p:"aq"}]});
+const ice="Imposta la tabella: concentrazioni iniziali, variazioni, equilibrio.";
+const ice2="Imposta la tabella: valori iniziali, variazioni, equilibrio.";
+const ask=(r,C,names)=>names.map(f=>num("["+f+"] all'equilibrio (mol/L)",C[f],ice));
+const askP=(r,C,names)=>names.map(f=>num("p("+f+") all'equilibrio (bar)",C[f],ice2));
+[[AB("glucosio 6-fosfato","fruttosio 6-fosfato"),0.500,0.100,"glucosio 6-fosfato","A 25 °C"],[AB("butano","isobutano"),2.50,0.200,"butano","A 25 °C"],[AB("3-fosfoglicerato","2-fosfoglicerato"),0.170,0.0500,"3-fosfoglicerato","A 25 °C"],[AB("diidrossiacetone fosfato","gliceraldeide 3-fosfato"),0.0473,0.200,"diidrossiacetone fosfato","A 25 °C"],[AB("A","B"),4.00,0.800,"A","A una certa temperatura"]].forEach(([r,K,c0,a,T])=>{const C=solve(r,{[a]:c0},K);
+  L6.push({text:T+" l'equilibrio <b>"+a+"(aq) ⇌ "+r.r[0].f+"(aq)</b> ha K<sub>c</sub> = "+s3(K)+". Si parte da una soluzione "+s3(c0)+" M di "+a+".",qs:ask(r,C,[a,r.r[0].f])})});
+[["hi",{"H₂":1.00,"I₂":1.00}],["hi",{"H₂":0.240,"I₂":0.240}],["hi",{"HI":0.800}],["hi",{"HI":2.00}],["hi",{"H₂":0.500,"I₂":0.300}],["hi",{"H₂":0.100,"I₂":0.400}],["hi",{"H₂":0.200,"I₂":0.200,"HI":0.200}],["wgs",{"CO":1.00,"H₂O":1.00}],["wgs",{"CO":0.250,"H₂O":0.250}],["wgs",{"CO":0.600,"H₂O":0.300}],["wgs",{"CO₂":0.500,"H₂":0.500}],["wgs",{"CO":0.100,"H₂O":0.500}],["pcl5",{"PCl₅":1.00}],["pcl5",{"PCl₅":4.00}],["pcl5",{"PCl₅":2.00,"Cl₂":1.00}],["n2o4",{"N₂O₄":1.00}],["n2o4",{"N₂O₄":0.500}],["n2o4",{"NO₂":2.00}],["no",{"N₂":0.800,"O₂":0.200}],["no",{"N₂":1.00,"O₂":1.00}]].forEach(([id,c0])=>{const r=R[id],C=solve(r,c0,r.Kp);
+  L6.push({text:"Per <b>"+eqn(r)+"</b> a "+r.T+" è K<sub>p</sub> = "+s3(r.Kp)+" (bar). Pressioni parziali iniziali: "+Object.entries(c0).map(([f,v])=>"p("+f+") = "+s3(v)+" bar").join("; ")+" (le altre specie sono assenti). Volume e temperatura costanti.",qs:askP(r,C,species(r).map(s=>s.f))})});
+// K from the initial pressures and one equilibrium value
+[["hi",{"H₂":1.00,"I₂":1.00},"HI"],["pcl5",{"PCl₅":3.00},"Cl₂"],["n2o4",{"N₂O₄":1.00},"NO₂"],["nh3",{"N₂":20.0,"H₂":60.0},"NH₃"],["so3",{"SO₂":2.00,"O₂":1.00},"SO₃"],["wgs",{"CO":0.400,"H₂O":0.400},"H₂"],["meoh",{"CO":10.0,"H₂":20.0},"CH₃OH"]].forEach(([id,c0,x])=>{const r=R[id],C=solve(r,c0,r.Kp),xv=r3(C[x]),s=r.r.find(t=>t.f===x),ex=xv/s.c,E={};r.l.forEach(t=>E[t.f]=(c0[t.f]||0)-t.c*ex);r.r.forEach(t=>E[t.f]=(c0[t.f]||0)+t.c*ex);const K=Qof(r,E);
+  L6.push({text:"In un recipiente a volume e temperatura costanti si introducono "+Object.entries(c0).map(([f,v])=>f+" (p = "+s3(v)+" bar)").join(" e ")+". Raggiunto l'equilibrio <b>"+eqn(r)+"</b> si trova p("+x+") = "+s3(xv)+" bar.",qs:[
+  num("K<sub>p</sub> a questa temperatura (pressioni in bar)",K,ice+" Ricava prima x dal valore noto, rispettando i coefficienti.")]})});
+// solids
+[["nh4hs",0.108],["nh4hs",0.0550],["nh4cl",0.0408]].forEach(([id,Kp])=>{const r=R[id],p=Math.sqrt(Kp);
+  L6.push({text:"In un recipiente vuoto si introduce del solido in eccesso: <b>"+eqn(r)+"</b>, K<sub>p</sub> = "+s3(Kp)+" (bar).",qs:[
+  num("Pressione parziale di NH₃ all'equilibrio (bar)",p,"I due gas si formano in quantità uguali: K<sub>p</sub> = p².",[[Kp/2,"K<sub>p</sub> è un prodotto di pressioni: serve la radice quadrata."]]),
+  num("Pressione totale (bar)",2*p,"Somma le pressioni parziali dei due gas.")]})});
+[["boud",1.90,2.00],["boud",0.500,1.00]].forEach(([id,Kp,p0])=>{const r=R[id],y=(-Kp+Math.sqrt(Kp*Kp+16*Kp*p0))/8,pco=2*y,pco2=p0-y;
+  L6.push({text:"In presenza di carbonio solido si introduce CO₂ alla pressione di "+s3(p0)+" bar. <b>"+eqn(r)+"</b>, K<sub>p</sub> = "+s3(Kp)+" (bar). Temperatura e volume costanti.",qs:[
+  num("p(CO) all'equilibrio (bar)",pco,"Se si consumano y bar di CO₂ si formano 2y bar di CO."),
+  num("p(CO₂) all'equilibrio (bar)",pco2,"p(CO₂) = pressione iniziale − y.")]})});
+// ---------- 7. Le Châtelier ----------
+const SH=["Verso i prodotti","Verso i reagenti","Non si sposta"],KK=["K aumenta","K diminuisce","K resta uguale"];
+const P=[];
+const le=(id,what,dir,hint,kk)=>P.push({text:"Il sistema <b>"+eqn(R[id])+"</b>"+(R[id].dH?" (reazione diretta "+(R[id].dH>0?"endotermica":"esotermica")+")":"")+" è all'equilibrio. "+what,qs:[
+  sel("Da che parte si sposta?",SH,SH[dir],hint),sel("Che cosa succede a K?",KK,kk===undefined?KK[2]:KK[kk],"Solo la temperatura modifica il valore di K.")]});
+const hA="Il sistema tende a consumare ciò che si aggiunge e a riformare ciò che si toglie.",hP="Comprimendo il sistema va verso il lato con meno moli di gas; espandendo, verso quello con più moli.",hS="La quantità di un solido (se ce n'è ancora) non entra in K.",hI="A volume costante un gas inerte non cambia le pressioni parziali.",hC="Il catalizzatore accelera allo stesso modo reazione diretta e inversa.";
+const hT="Scaldando si favorisce la reazione endotermica, raffreddando quella esotermica.";
+const temp=(id,up)=>{const d=R[id].dH>0;le(id,up?"Si aumenta la temperatura.":"Si abbassa la temperatura.",(d===up)?0:1,hT,(d===up)?0:1)};
+const pres=(id,comp)=>{const n=dn(R[id]);le(id,comp?"Si riduce il volume del recipiente a temperatura costante.":"Si aumenta il volume del recipiente a temperatura costante.",n===0?2:((n<0)===comp?0:1),hP)};
+le("nh3","Si aggiunge N₂ a volume costante.",0,hA);le("nh3","Si sottrae NH₃.",0,hA);pres("nh3",true);temp("nh3",true);le("nh3","Si aggiunge un catalizzatore.",2,hC);le("nh3","Si aggiunge argon a volume costante.",2,hI);
+le("n2o4","Si aggiunge NO₂ a volume costante.",1,hA);pres("n2o4",false);temp("n2o4",true);temp("n2o4",false);
+pres("hi",true);le("hi","Si sottrae HI.",0,hA);le("hi","Si aggiunge I₂ a volume costante.",0,hA);
+temp("so3",false);pres("so3",false);le("so3","Si sottrae O₂.",1,hA);
+temp("wgs",true);pres("wgs",true);le("wgs","Si sottrae CO₂ facendolo assorbire da una base.",0,hA);
+le("pcl5","Si aggiunge Cl₂ a volume costante.",1,hA);pres("pcl5",true);temp("pcl5",true);
+temp("no",false);pres("no",true);
+le("meoh","Si condensa e si allontana il CH₃OH.",0,hA);pres("meoh",false);
+le("caco3","Si aggiunge altro CaCO₃ solido.",2,hS);le("caco3","Si sottrae CO₂.",0,hA);temp("caco3",true);pres("caco3",true);
+le("boud","Si aggiunge altro carbonio solido.",2,hS);pres("boud",true);temp("boud",false);
+temp("ch4",true);pres("ch4",true);le("ch4","Si aggiunge H₂O(g) a volume costante.",0,hA);
+pres("no2",true);temp("deacon",true);pres("deacon",false);
+le("fescn","Si aggiunge KSCN.",0,hA);le("fescn","Si aggiunge NaOH, che fa precipitare Fe(OH)₃.",1,hA);temp("fescn",true);
+le("caf2","Si aggiunge NaF alla soluzione satura (con corpo di fondo).",1,"Effetto dello ione comune: "+hA);le("caf2","Si aggiunge altro CaF₂ solido alla soluzione satura.",2,hS);
+le("agnh3","Si aggiunge HNO₃, che protona l'ammoniaca.",1,hA);
+le("caoh2","Si aggiunge HCl alla soluzione satura (con corpo di fondo).",0,"Gli H⁺ consumano gli OH⁻. "+hA);
+le("nh3w","Si aggiunge NH₄Cl.",1,"Effetto dello ione comune: "+hA);le("hac","Si aggiunge acetato di sodio.",1,"Effetto dello ione comune: "+hA);le("chrom","Si acidifica la soluzione.",0,hA);
+const L7=P;
+const L=[["1. Espressione di K",L1],["2. Calcolo di K",L2],["3. Quoziente Q",L3],["4. Kp e Kc",L4],["5. Combinare le K",L5],["6. All'equilibrio",L6],["7. Le Châtelier",L7]].map(([name,ex])=>({name,ex}));
+// partial pressures written with the species as a subscript
+const subp=t=>t.replace(/p\(([A-Za-z₀-₉]+)\)/g,(m,f)=>'p<sub class="sp">'+f.replace(/[₀-₉]+/g,d=>"<sub>"+[...d].map(c=>SUBD.indexOf(c)).join("")+"</sub>")+"</sub>");
+L.forEach(l=>l.ex.forEach(e=>{e.text=subp(e.text);e.qs.forEach(q=>{q.label=subp(q.label);if(q.hint)q.hint=subp(q.hint);if(q.radio){q.opts=q.opts.map(subp);q.val=subp(q.val);const p=q.val.includes("p<"),c=q.val.includes("[");q.sym=p&&!c?"K<sub>p</sub>":c&&!p?"K<sub>c</sub>":"K"}})}));
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;$("text").innerHTML=e.text;
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><div class="lab" id="l${k}">${q.label}</div>${q.radio?`<div role="radiogroup" aria-labelledby="l${k}">${q.opts.map((o,j)=>`<label class="rad"><input type="radio" name="q${k}" value="${j}"> <span class="ex"><span>${q.sym} =</span> ${o}</span></label>`).join("")}</div>`:q.opts?`<select id="q${k}" aria-labelledby="l${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" aria-labelledby="l${k}" inputmode="text" autocomplete="off" autocapitalize="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("");
+  $("help").hidden=!e.qs.some(q=>!q.opts)}
+function check(){L[cur].ex[n].qs.forEach((q,k)=>{const f=$("f"+k);let ok=false,msg;
+  if(q.radio){const c=document.querySelector(`input[name=q${k}]:checked`);ok=!!c&&q.opts[+c.value]===q.val;msg=!c?"Scegli un'espressione.":ok?"Corretto.":q.hint}
+  else if(q.opts){ok=$("q"+k).value===q.val;msg=ok?"Corretto.":q.hint}
+  else{const s=$("q"+k).value.trim(),v=parseNum(s);
+    if(!s||!isFinite(v))msg="Inserisci un numero (es. 0,125 oppure 1,8e-5).";
+    else{ok=Math.abs(v-q.val)<=q.tol;const tr=q.traps.find(t=>Math.abs(v-t[0])<=Math.abs(t[0])*0.008);
+      msg=ok?"Corretto (valore calcolato: "+s3(q.val)+").":tr?tr[1]:q.hint}}
+  f.innerHTML=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no")})}
+L.forEach((e,i)=>{const b=document.createElement("button");b.innerHTML=e.name.replace("Kp e Kc","K<sub>p</sub> e K<sub>c</sub>");b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));$("go").onclick=check;load(0,0);
+}
+if(typeof module!=="undefined")module.exports={L,R,parseNum,s3,solve,Qof};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
