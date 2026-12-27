@@ -35,6 +35,12 @@ Publish the files with GitHub Pages (or any HTTPS server). Students can add the 
 
 Lewis exercises are in the `EXERCISES` array in `lewis.html`; reactions are in the `L1`, `L2`, `L3`, `E` and `L5` arrays in `reazioni.html`; stoichiometry exercises are built by the script in `stechiometria.html`, buffer exercises are built by the script in `tamponi.html`, titration exercises by the script in `titolazioni.html`, equilibrium exercises by the script in `equilibrio.html`, pH exercises by the script in `ph.html`, solubility exercises by the script in `solubilita.html`. The organic pages are generated from lists of SMILES codes by scripts not included here.
 
+## How to cite
+
+Conte, P. *Palestra di Chimica* [Software]. Zenodo. https://doi.org/10.5281/zenodo.25689371
+
+This DOI always resolves to the latest archived version.
+
 ## Author and licence
 
 Prof. Pellegrino Conte, University of Palermo. Developed with the assistance of Claude (Anthropic). Copyright 2026 Pellegrino Conte.

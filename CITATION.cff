@@ -3,6 +3,7 @@ message: "If you use this software, please cite it as below."
 title: "Palestra di Chimica"
 abstract: "Interactive web exercises for general, inorganic and organic chemistry courses, in Italian: Lewis structures, inorganic nomenclature, reaction balancing, stoichiometry, chemical equilibrium, acids, bases and pH, buffers, titrations, solubility equilibria, organic nomenclature, reaction mechanisms and plant metabolites."
 type: software
+doi: 10.5281/zenodo.25689371
 authors:
   - family-names: "Conte"
     given-names: "Pellegrino"
