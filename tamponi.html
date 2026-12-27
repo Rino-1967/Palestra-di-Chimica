@@ -48,13 +48,13 @@ const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
 const it=(x,d)=>x.toFixed(d).replace(".",",");
 const YES="Sì, è un tampone", NO="No";
 // couples: acid, conjugate base, pKa
-const C={ac:["CH₃COOH","CH₃COONa",4.76],fo:["HCOOH","HCOONa",3.75],bz:["C₆H₅COOH","C₆H₅COONa",4.20],
+const C={ac:["CH₃COOH","CH₃COONa",4.76],fo:["HCOOH","HCOONa",3.75],pr:["C₂H₅COOH","C₂H₅COONa",4.87],
  cl:["HClO","NaClO",7.53],cn:["HCN","NaCN",9.21],nh:["NH₄Cl","NH₃",9.25],
  p2:["NaH₂PO₄","Na₂HPO₄",7.20],c2:["NaHCO₃","Na₂CO₃",10.33]};
 const HH=(p,acid,base)=>p+Math.log10(base/acid);
 const exact=(p,acid,base)=>pH([p],acid+base,base);
 // Level 1
-const mono=["ac","fo","bz","cl","cn"];
+const mono=["ac","fo","pr","cl","cn"];
 const mix=(a,x,b,y)=>it(x,2)+" mol "+a+" + "+it(y,2)+" mol "+b;
 const P=[ // [buffer?, builder(couple, n)]
  [true,(c,n)=>mix(c[0],n,c[1],n*1.5)],[true,(c,n)=>mix(c[0],2*n,"NaOH",n)],[false,(c,n)=>mix(c[0],n,"NaOH",n)],
@@ -69,17 +69,17 @@ const L1=Array.from({length:30},(_,i)=>{const seen=new Set();const qs=[];
   return {text:"Quali di queste miscele acquose sono un tampone?",qs}});
 // Level 2
 const conc=[[0.25,0.20],[0.10,0.10],[0.20,0.10],[0.10,0.30],[0.50,0.25],[0.15,0.45],[0.40,0.10],[0.30,0.20]];
-const ids=["ac","fo","bz","cl","cn","nh","p2"];
+const ids=["ac","fo","pr","cl","cn","nh","p2"];
 const Q2=(val,acid,base,p)=>[num("pH",val,0.05,"pH = pKa + log([base]/[acido]).",Math.abs(HH(p,base,acid)-val)>0.1?[[HH(p,base,acid),"Hai invertito il rapporto: la base va al numeratore."]]:[])];
 const L2=[];
 for(let i=0;i<22;i++){const c=C[ids[i%7]],[a,b]=conc[(i*3)%8];
   L2.push({text:"Una soluzione contiene "+c[0]+" "+it(a,2)+" M e "+c[1]+" "+it(b,2)+" M (pKa = "+it(c[2],2)+").",qs:Q2(exact(c[2],a,b),a,b,c[2])})}
 [["ac",82.03,4.10,0.20,500],["ac",82.03,8.20,0.10,500],["fo",68.01,6.80,0.20,500],["fo",68.01,3.40,0.25,250],
- ["ac",82.03,2.05,0.15,250],["bz",144.10,7.21,0.10,500],["p2",141.96,7.10,0.10,500],["nh",17.03,0,0,0]].forEach(([id,M,g,a,V])=>{const c=C[id];
+ ["ac",82.03,2.05,0.15,250],["pr",96.06,4.80,0.10,500],["p2",141.96,7.10,0.10,500],["nh",17.03,0,0,0]].forEach(([id,M,g,a,V])=>{const c=C[id];
   if(id==="nh"){L2.push({text:"In 500 mL di soluzione di NH₃ 0,20 M si sciolgono 2,68 g di NH₄Cl (M = 53,49 g/mol), senza variazione di volume (pKa di NH₄⁺ = 9,25).",qs:Q2(exact(9.25,2.68/53.49/0.5,0.2),2.68/53.49/0.5,0.2,9.25)});return}
   const b=g/M/(V/1000);L2.push({text:"In "+V+" mL di soluzione di "+c[0]+" "+it(a,2)+" M si sciolgono "+it(g,2)+" g di "+c[1]+" (M = "+it(M,2)+" g/mol), senza variazione di volume (pKa = "+it(c[2],2)+").",qs:Q2(exact(c[2],a,b),a,b,c[2])})});
 // Level 3
-const L3=Array.from({length:30},(_,i)=>{const id=["ac","fo","bz","nh","p2","cl"][i%6],c=C[id];
+const L3=Array.from({length:30},(_,i)=>{const id=["ac","fo","pr","nh","p2","cl"][i%6],c=C[id];
   const [a,b]=[[0.10,0.10],[0.20,0.10],[0.10,0.20],[0.25,0.20],[0.30,0.30]][(i+Math.floor(i/6))%5];
   const x=[0.010,0.020,0.030,0.015,0.040][(i*2+Math.floor(i/5))%5],y=[0.020,0.010,0.015,0.030,0.025][(i+Math.floor(i/10))%5];
   return {text:"1,00 L di tampone contiene "+it(a,2)+" mol di "+c[0]+" e "+it(b,2)+" mol di "+c[1]+" (pKa = "+it(c[2],2)+"). Ogni aggiunta si intende fatta al tampone iniziale, senza variazione di volume.",
@@ -96,9 +96,9 @@ const L4=Array.from({length:30},(_,i)=>{const j=i%5,k=K[j],d=[0.24,-0.20,0.35,-0
       num("Rapporto [base]/[acido] (tre cifre significative)",r,Math.max(0.01,r*0.015),"Ricava il rapporto da Henderson–Hasselbalch.",Math.abs(1/r-r)>0.1?[[1/r,"Hai calcolato [acido]/[base]."]]:[]),
       num("Moli di base coniugata (tre cifre significative)",n,n*0.012,"Il rapporto e le moli totali (concentrazione × volume) sono due equazioni.")]}});
 // Level 5
-const L5=Array.from({length:30},(_,i)=>{const c=C[["ac","fo","bz","nh","p2"][i%5]],[a,b]=[[0.10,0.10],[0.20,0.20],[0.50,0.50],[0.20,0.10],[0.10,0.20],[0.30,0.30]][i%6];
+const L5=Array.from({length:30},(_,i)=>{const c=C[["ac","fo","pr","nh","p2"][i%5]],[a,b]=[[0.10,0.10],[0.20,0.20],[0.50,0.50],[0.20,0.10],[0.10,0.20],[0.30,0.30]][i%6];
   const F_=[5,10,2,4,8][(i+Math.floor(i/5))%5],D=i%4<2?1:0.5,acidAdd=i%2===0,r=(b/a)*10**(acidAdd?-D:D);
-  const x=acidAdd?(b-r*a)/(1+r):(r*a-b)/(1+r),hi=[0.40,0.50,0.60][i%3];
+  const x=acidAdd?(b-r*a)/(1+r):(r*a-b)/(1+r),hi=Math.min([0.40,0.50,0.60][i%3],i%5===4?0.50:1);
   const opts=["0,02 M + 0,02 M",it(hi,2)+" M + "+it(hi,2)+" M",it(2*hi*0.9,2)+" M acido + "+it(2*hi*0.1,2)+" M base"];
   return {text:"Tampone: "+c[0]+" "+it(a,2)+" M + "+c[1]+" "+it(b,2)+" M (pKa = "+it(c[2],2)+").",
   qs:[num("Il tampone viene diluito "+F_+" volte. Nuovo pH?",exact(c[2],a/F_,b/F_),0.05,"Come cambia il rapporto [base]/[acido] con la diluizione?"),
@@ -111,7 +111,8 @@ const pairs=[ // [system, step, acid, base]
  ["p",0,"H₃PO₄","NaH₂PO₄"],["p",1,"NaH₂PO₄","Na₂HPO₄"],["p",2,"Na₂HPO₄","Na₃PO₄"],
  ["c",0,"H₂CO₃","NaHCO₃"],["c",1,"NaHCO₃","Na₂CO₃"],["s",0,"H₂SO₃","NaHSO₃"],["s",1,"NaHSO₃","Na₂SO₃"]];
 const L6=Array.from({length:30},(_,i)=>{const [sys,n,A,B]=pairs[i%7],p=S[sys];
-  const [a,b]=[[0.050,0.050],[0.100,0.050],[0.050,0.100],[0.100,0.100],[0.200,0.100]][(i+Math.floor(i/7))%5];
+  let [a,b]=[[0.050,0.050],[0.100,0.050],[0.050,0.100],[0.100,0.100],[0.200,0.100]][(i+Math.floor(i/7))%5];
+  if(A==="H₂CO₃")[a,b]=[[0.010,0.010],[0.020,0.010],[0.010,0.020],[0.020,0.020],[0.030,0.015]][(i+Math.floor(i/7))%5];
   const val=pH(p,a+b,n*a+(n+1)*b),h=HH(p[n],a,b),bad=Math.abs(h-val)>0.05;
   const q=num("pH",val,0.05,bad?"Scrivi l'equilibrio senza trascurare [H⁺] o [OH⁻] rispetto alle concentrazioni.":"Quale pKa collega le due specie presenti?",
     bad?[[h,"Henderson–Hasselbalch con le concentrazioni iniziali qui non vale: la specie si dissocia (o si idrolizza) troppo."]]:[]);
