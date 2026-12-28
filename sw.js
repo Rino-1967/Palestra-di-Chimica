@@ -1,5 +1,5 @@
 // Network first, cache as fallback: updates reach students when online, the page still opens offline.
-const CACHE = "chimica-v18";
+const CACHE = "chimica-v19";
 const FILES = ["./", "index.html", "atomo.html", "lewis.html", "nomenclatura.html", "nomenclatura-organica.html", "stereochimica.html", "reazioni-organiche.html", "reazioni.html", "meccanismi.html", "metaboliti.html", "stechiometria.html", "gas.html", "soluzioni.html", "equilibrio.html", "ph.html", "solubilita.html", "tamponi.html", "titolazioni.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

@@ -16,15 +16,25 @@
 body{margin:0 auto;max-width:560px;padding:20px 12px;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
 h1{font-size:1.5rem;margin:0 0 16px}
 h2{font-size:1.05rem;margin:20px 0 10px}
-@media (min-width:700px) and (min-height:600px){body{max-width:960px;padding:24px 20px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;align-items:start}}
+@media (min-width:700px) and (min-height:600px){body{max-width:960px;padding:24px 20px}section:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 20px;align-items:start}section h2,section .back{grid-column:1/-1}}
 .c{display:block;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--acc);border-radius:12px;padding:18px;margin:0 0 12px;color:inherit;text-decoration:none}
 .c b{display:block;font-size:1.15rem;color:var(--acc);margin-bottom:4px}
+.hub{display:grid;gap:14px}
+@media (min-width:700px){.hub{grid-template-columns:1fr 1fr}}
+.hub .c{padding:36px 22px;margin:0}
+.hub .c b{font-size:1.35rem}
+.back{display:inline-block;margin:0 0 6px;color:inherit;padding:6px 0}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <h1>Palestra di Chimica</h1>
-<div class="cols">
-<section>
+<nav class="hub" id="hub">
+<a class="c" href="#generale"><b>Chimica generale e inorganica</b>Dall'atomo agli equilibri in soluzione.</a>
+<a class="c" href="#organica"><b>Chimica organica</b>Nomenclatura, stereochimica, reazioni e metaboliti.</a>
+</nav>
+<section id="generale" hidden>
+<a class="back" href="#">← Scegli la sezione</a>
 <h2>Chimica generale e inorganica</h2>
 <a class="c" href="atomo.html"><b>Atomo e proprietà periodiche</b>Isotopi, numeri quantici, configurazioni elettroniche e andamenti nella tavola periodica.</a>
 <a class="c" href="lewis.html"><b>Strutture di Lewis</b>Disegna le molecole, controlla e osserva il modello 3D.</a>
@@ -39,7 +49,8 @@ h2{font-size:1.05rem;margin:20px 0 10px}
 <a class="c" href="titolazioni.html"><b>Titolazioni</b>Acido-base e redox: concentrazioni, pH, potenziali e lettura delle curve.</a>
 <a class="c" href="solubilita.html"><b>Equilibri di solubilità</b>Prodotto di solubilità, ione comune, precipitazione, effetto del pH e dei complessi.</a>
 </section>
-<section>
+<section id="organica" hidden>
+<a class="back" href="#">← Scegli la sezione</a>
 <h2>Chimica organica</h2>
 <a class="c" href="nomenclatura-organica.html"><b>Nomenclatura organica</b>Dai il nome alle strutture e riconosci la struttura dal nome.</a>
 <a class="c" href="stereochimica.html"><b>Stereochimica</b>Stereocentri, R/S, E/Z, proiezioni di Fischer, dal nome alla struttura.</a>
@@ -47,8 +58,16 @@ h2{font-size:1.05rem;margin:20px 0 10px}
 <a class="c" href="meccanismi.html"><b>Meccanismi di reazione</b>Riconosci il meccanismo e prevedi il prodotto: sostituzioni, eliminazioni, addizioni, aromatici, carbonili.</a>
 <a class="c" href="metaboliti.html"><b>Metaboliti</b>Strutture e ruoli dei metaboliti primari e secondari utili in agraria.</a>
 </section>
-</div>
 <footer style="font-size:.75rem;opacity:.7;margin-top:16px">© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a> · <a style="color:inherit" href="https://doi.org/10.5281/zenodo.25689371">DOI 10.5281/zenodo.25689371</a></footer>
+<script>
+(function(){
+var K="sezione",st={get:function(){try{return sessionStorage.getItem(K)}catch(e){return null}},set:function(v){try{v?sessionStorage.setItem(K,v):sessionStorage.removeItem(K)}catch(e){}}};
+var ids=["generale","organica"];
+function show(){var h=location.hash.slice(1),on=ids.indexOf(h)>=0?h:"";ids.forEach(function(i){document.getElementById(i).hidden=i!==on});document.getElementById("hub").hidden=!!on;st.set(on);window.scrollTo(0,0)}
+if(!location.hash&&ids.indexOf(st.get())>=0){try{history.replaceState(null,"","#"+st.get())}catch(e){}}
+window.addEventListener("hashchange",show);window.addEventListener("pageshow",show);show();
+})();
+</script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
