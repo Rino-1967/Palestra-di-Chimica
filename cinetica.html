@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinetica chimica</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+.lab{margin-bottom:6px}.rad{display:flex !important;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer}.q .rad input{width:auto}.ex{display:flex;align-items:center;gap:6px;overflow-x:auto}.fr{display:inline-flex;flex-direction:column;text-align:center}.fr>span:first-child{border-bottom:1px solid var(--fg);padding:0 6px}.fr>span+span{padding:0 6px}sub.sp{font-size:.78em}.sp sub{font-size:.8em}#help{font-size:.85rem;opacity:.75;margin:0 0 10px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a><h1>Cinetica chimica</h1>
+<div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<p id="help">Numeri molto piccoli o grandi: scrivi per esempio 1,8e-5 oppure 1,8x10^-5.</p>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const SUBD="₀₁₂₃₄₅₆₇₈₉", SUPD="⁰¹²³⁴⁵⁶⁷⁸⁹";
+const supn=n=>(n<0?"⁻":"")+[...String(Math.abs(n))].map(c=>SUPD[+c]).join("");
+// three significant figures, scientific notation outside 0.01–9999
+function s3(x){if(x===0)return"0";const a=Math.abs(x);
+  if(a>=0.01&&a<9999.5){return (a>=999.5?String(Math.round(x)):x.toPrecision(3)).replace(".",",")}
+  const [m,e]=x.toExponential(2).split("e");return m.replace(".",",")+"·10"+supn(+e)}
+const r3=x=>Number(x.toPrecision(3));
+function parseNum(s){s=s.trim().replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-");
+  s=s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>"^"+[...m].map(c=>c==="⁻"?"-":SUPD.indexOf(c)).join(""));
+  const m=s.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:(?:[eE]|[x×*·.]10\^?)([+-]?\d+))?$/);
+  if(m)return Number(m[1])*Math.pow(10,m[2]?+m[2]:0);
+  const p=s.match(/^10\^([+-]?\d+)$/);return p?Math.pow(10,+p[1]):NaN}
+const num=(label,v,hint,traps)=>({label:label+" (tre cifre significative)",val:v,tol:Math.abs(v)*0.011,hint,traps:(traps||[]).filter(t=>Math.abs(t[0]-v)>Math.abs(v)*0.022)});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const f2=x=>x.toFixed(2).replace(".",",");
+const d=(x,n=3)=>x.toPrecision(n).replace(".",",");
+const t=x=>x.toFixed(x%1&&Math.abs(x)<10?2:1).replace(".",",");
+const R=0.08206,K=273.15;
+function mix(a,i){const o=a.slice(1);o.splice(i%a.length,0,a[0]);return o}
+function pick(label,right,wrong,i,hint){return sel(label,mix([right,...wrong],i),right,hint)}
+const N=x=>String(x).replace("-","−").replace(".",",");
+// data: always at least three significant figures
+const g=x=>{const a=Math.abs(x);if(a===0)return"0";if(a>=0.01&&a<9999.5)return N(a>=999.5?String(Math.round(x)):x.toPrecision(3));return s3(x).replace("-","−")};
+const ex=(text,...qs)=>({text,qs});
+const RJ=8.314;
+const CHK=[]; // parameters kept for an independent numerical check
+const F=s=>s.replace(/([A-Za-z)])(\d+)/g,"$1<sub>$2</sub>");
+
+// 1. Velocità di reazione
+const L1=[];
+const RX=[["N2 + 3 H2 → 2 NH3",[["N2",-1],["H2",-3],["NH3",2]]],["2 N2O5 → 4 NO2 + O2",[["N2O5",-2],["NO2",4],["O2",1]]],["4 NH3 + 5 O2 → 4 NO + 6 H2O",[["NH3",-4],["O2",-5],["NO",4],["H2O",6]]],["2 SO2 + O2 → 2 SO3",[["SO2",-2],["O2",-1],["SO3",2]]],["2 NO + O2 → 2 NO2",[["NO",-2],["O2",-1],["NO2",2]]],["C3H8 + 5 O2 → 3 CO2 + 4 H2O",[["C3H8",-1],["O2",-5],["CO2",3],["H2O",4]]]];
+const verb=c=>c<0?"scompare":"si forma";
+[[0,1,2,0.120],[0,0,1,0.0450],[1,0,1,0.0240],[1,0,2,0.00360],[2,0,1,0.250],[2,2,3,0.180],[2,1,2,0.0750],[3,0,1,0.0140],[3,1,2,0.0320],[4,0,1,0.00820],[4,1,0,0.0550],[5,0,2,0.0210],[5,1,3,0.400],[5,2,1,0.0960],[0,2,0,0.330]].forEach(([r,i,j,v])=>{
+ const [eq,sp]=RX[r],[a,ca]=sp[i],[b,cb]=sp[j];
+ L1.push(ex(`Nella reazione <b>${F(eq)}</b>, in un certo istante ${F(a)} ${verb(ca)} con velocità ${g(v)} mol·L⁻¹·s⁻¹. Con quale velocità ${verb(cb)} ${F(b)}?`,
+  num("Velocità (mol·L⁻¹·s⁻¹)",v*Math.abs(cb/ca),"Le velocità stanno tra loro come i coefficienti stechiometrici.",[[v*Math.abs(ca/cb),"Il rapporto tra i coefficienti è invertito."]])))});
+[[0.500,0.350,50.0],[0.800,0.620,120],[0.250,0.100,300],[1.20,0.950,45.0],[0.0600,0.0420,600],[2.00,1.40,25.0],[0.150,0.0900,80.0],[0.900,0.300,1500]].forEach(([c1,c2,t])=>
+ L1.push(ex(`La concentrazione di un reagente A passa da ${g(c1)} a ${g(c2)} mol/L in ${g(t)} s. Qual è la velocità media di scomparsa di A?`,num("v media (mol·L⁻¹·s⁻¹)",(c1-c2)/t,"Variazione di concentrazione, cambiata di segno, divisa per l'intervallo di tempo."))));
+[[0,0,0.600],[1,0,0.0480],[2,1,0.750],[3,0,0.0260],[4,0,0.180],[5,1,0.0550],[0,2,0.420]].forEach(([r,i,v])=>{
+ const [eq,sp]=RX[r],[a,ca]=sp[i];
+ L1.push(ex(`Per <b>${F(eq)}</b> la velocità di ${ca<0?"scomparsa":"formazione"} di ${F(a)} è ${g(v)} mol·L⁻¹·s⁻¹. Calcola la velocità di reazione, v = (1/ν) d[X]/dt, con ν coefficiente stechiometrico (negativo per i reagenti).`,
+  num("v (mol·L⁻¹·s⁻¹)",v/Math.abs(ca),"Dividi la velocità della specie per il suo coefficiente stechiometrico.",[[v*Math.abs(ca),"Devi dividere, non moltiplicare, per il coefficiente."]])))});
+
+// 2. Legge di velocità (velocità iniziali)
+const L2=[];
+[[1,0,2.0e-3],[0,1,5.0e-2],[2,0,0.40],[0,2,1.5e-2],[1,1,0.25],[2,1,3.0],[1,2,0.80],[1,1,6.0e-3],[2,0,1.2e-2],[1,0,4.5e-4]].forEach(([m,n,k],i)=>{
+ const a=0.100*(1+i%3),b=0.200*(1+i%2),v=(x,y)=>k*x**m*y**n, rows=[[a,b],[2*a,b],[a,3*b]];
+ const table=`Per la reazione A + B → prodotti si sono misurate le velocità iniziali:<br>`+rows.map(([x,y],j)=>`${j+1}) [A] = ${g(x)} M, [B] = ${g(y)} M, v = ${g(v(x,y))} M·s⁻¹`).join("<br>");
+ L2.push(ex(table+`<br>Qual è l'ordine di reazione rispetto ad A e rispetto a B?`,sel("Ordine rispetto ad A",["0","1","2"],String(m),"Confronta le prove 1 e 2: cambia solo [A]."),sel("Ordine rispetto a B",["0","1","2"],String(n),"Confronta le prove 1 e 3: cambia solo [B].")));
+ const unit=["M·s⁻¹","s⁻¹","M⁻¹·s⁻¹","M⁻²·s⁻¹"];
+ L2.push(ex(table+`<br>La legge è v = k[A]<sup>m</sup>[B]<sup>n</sup>. Determina la costante di velocità.`,num("k",k,"Trova prima m e n, poi ricava k da una delle prove."),sel("Unità di k",unit,unit[m+n],"Dipende dall'ordine complessivo m + n.")));
+ const x=3*a,y=2*b;
+ L2.push(ex(table+`<br>Calcola la velocità iniziale quando [A] = ${g(x)} M e [B] = ${g(y)} M.`,num("v (M·s⁻¹)",v(x,y),"Determina ordini e k, poi sostituisci le nuove concentrazioni.")));
+});
+
+// 3. Leggi integrate
+const L3=[];
+const conc=(o,c0,k,t)=>o===0?c0-k*t:o===1?c0*Math.exp(-k*t):1/(1/c0+k*t);
+const time=(o,c0,k,c)=>o===0?(c0-c)/k:o===1?Math.log(c0/c)/k:(1/c-1/c0)/k;
+const law=["k","k[A]","k[A]²"],U=["mol·L⁻¹·s⁻¹","s⁻¹","L·mol⁻¹·s⁻¹"],NAME=["zero","primo","secondo"];
+const intro=(o,c0,k)=>`Una reazione di ${NAME[o]} ordine rispetto ad A segue −d[A]/dt = ${law[o]}, con k = ${g(k)} ${U[o]} e [A]<sub>0</sub> = ${g(c0)} mol/L.`;
+[[0,0.800,0.00250,120],[0,0.500,0.00100,200],[0,1.50,0.0120,75.0],[0,0.250,0.000400,300],[1,0.600,0.0150,60.0],[1,0.100,0.00220,500],[1,1.25,0.0450,30.0],[1,0.0800,0.000770,900],[2,0.500,0.0250,100],[2,0.200,0.140,45.0],[2,1.00,0.00800,250],[2,0.0500,0.600,120]].forEach(([o,c0,k,t])=>{
+ const c=conc(o,c0,k,t);CHK.push([o,c0,k,t,c]);
+ L3.push(ex(`${intro(o,c0,k)} Calcola [A] dopo ${g(t)} s.`,num("[A] (mol/L)",c,"Usa la legge integrata dell'ordine indicato.",[0,1,2].filter(x=>x!==o).map(x=>[conc(x,c0,k,t),"Hai usato la legge integrata di un altro ordine."]))))});
+[[0,0.900,0.00300,0.300],[0,0.400,0.000500,0.100],[0,2.00,0.0150,0.500],[1,0.750,0.0120,0.150],[1,0.200,0.00350,0.0500],[1,1.50,0.0800,0.100],[1,0.0400,0.000450,0.0100],[2,0.300,0.0500,0.100],[2,0.800,0.220,0.200],[2,0.100,0.750,0.0250]].forEach(([o,c0,k,c])=>{
+ const t=time(o,c0,k,c);CHK.push([o,c0,k,t,c]);
+ L3.push(ex(`${intro(o,c0,k)} Dopo quanto tempo [A] diventa ${g(c)} mol/L?`,num("t (s)",t,"Ricava t dalla legge integrata.")))});
+[["[A]","zero"],["ln[A]","primo"],["1/[A]","secondo"]].forEach(([y,o],i)=>L3.push(ex(`Riportando <b>${y}</b> in funzione del tempo si ottiene una retta. Qual è l'ordine rispetto ad A?`,pick("Ordine",o,["zero","primo","secondo"].filter(z=>z!==o),i,"Ogni ordine ha il suo grafico lineare."))));
+[[1,0.500,0.350,100],[1,0.800,0.200,450],[1,0.120,0.0900,60.0],[2,0.500,0.250,200],[2,0.100,0.0400,300]].forEach(([o,c0,c,t])=>{
+ const k=o===1?Math.log(c0/c)/t:(1/c-1/c0)/t;CHK.push([o,c0,k,t,c]);
+ L3.push(ex(`In una reazione di ${NAME[o]} ordine (−d[A]/dt = ${law[o]}) [A] passa da ${g(c0)} a ${g(c)} mol/L in ${g(t)} s. Calcola k.`,num("k ("+U[o]+")",k,"Sostituisci i dati nella legge integrata e ricava k.")))});
+
+// 4. Tempo di dimezzamento
+const L4=[];
+[["<sup>14</sup>C",5730,"anni",17190],["<sup>137</sup>Cs",30.1,"anni",100],["<sup>90</sup>Sr",28.8,"anni",50.0],["<sup>131</sup>I",8.02,"giorni",30.0],["<sup>32</sup>P",14.3,"giorni",45.0],["<sup>60</sup>Co",5.27,"anni",12.0]].forEach(([x,h,u,t])=>{
+ const left=100*Math.pow(0.5,t/h),k=Math.LN2/h;
+ L4.push(ex(`Il tempo di dimezzamento di ${x} è ${g(h)} ${u}. Calcola la costante di decadimento.`,num(`k (${u}⁻¹)`,k,"Cinetica di primo ordine: k = ln 2 / t<sub>1/2</sub>.",[[1/h,"Manca ln 2."]])));
+ L4.push(ex(`Il tempo di dimezzamento di ${x} è ${g(h)} ${u}. Quale percentuale rimane dopo ${g(t)} ${u}?`,num("Residuo (%)",left,"Decadimento di primo ordine: N/N<sub>0</sub> = e<sup>−kt</sup>.")))});
+[[12.0,10.0],[30.0,5.00],[45.0,25.0],[8.00,1.00],[150,20.0],[21.0,12.5]].forEach(([h,p])=>L4.push(ex(`Si assume che un fitofarmaco si degradi nel suolo con cinetica di primo ordine e t<sub>1/2</sub> = ${g(h)} giorni. Dopo quanto tempo ne resta il ${g(p)} %?`,
+ num("t (giorni)",h*Math.log(100/p)/Math.LN2,"t = ln(N<sub>0</sub>/N) / k, con k = ln 2 / t<sub>1/2</sub>."))));
+[[100,71.0,7.00],[50.0,12.5,40.0],[80.0,30.0,15.0],[25.0,20.0,3.00],[200,45.0,60.0],[60.0,48.0,10.0]].forEach(([a,b,t])=>L4.push(ex(`La concentrazione di un contaminante passa da ${g(a)} a ${g(b)} mg/kg in ${g(t)} giorni, con cinetica di primo ordine. Calcola il tempo di dimezzamento.`,
+ num("t<sub>1/2</sub> (giorni)",t*Math.LN2/Math.log(a/b),"Ricava prima k = ln(C<sub>0</sub>/C)/t."))));
+[[0,0.600,0.00200],[0,1.20,0.00500],[1,0.500,0.0150],[1,0.0300,0.000850],[2,0.400,0.0500],[2,0.0250,0.320]].forEach(([o,c0,k])=>{
+ const h=time(o,c0,k,c0/2);CHK.push([o,c0,k,h,c0/2]);
+ L4.push(ex(`${intro(o,c0,k)} Calcola il tempo di dimezzamento.`,num("t<sub>1/2</sub> (s)",h,"L'espressione di t<sub>1/2</sub> dipende dall'ordine: ricavala ponendo [A] = [A]<sub>0</sub>/2.")))});
+
+// 5. Arrhenius
+const L5=[];
+const k2=(k1,Ea,T1,T2)=>k1*Math.exp(-Ea*1000/RJ*(1/T2-1/T1));
+const Rt="(R = 8,314 J·mol⁻¹·K⁻¹)";
+[[0.00120,50.0,298,308],[0.0350,75.0,300,320],[4.50e-4,100,500,520],[0.200,35.0,278,298],[2.00e-5,120,600,650],[0.0150,60.0,298,278],[7.80e-3,45.0,283,303],[1.10e-3,85.0,350,375],[0.0640,25.0,298,310],[3.20e-4,150,700,720]].forEach(([k,E,a,b])=>
+ L5.push(ex(`Una reazione ha k = ${g(k)} s⁻¹ a ${a} K ed energia di attivazione ${g(E)} kJ/mol. Calcola k a ${b} K. ${Rt}`,num("k (s⁻¹)",k2(k,E,a,b),"ln(k<sub>2</sub>/k<sub>1</sub>) = −(E<sub>a</sub>/R)(1/T<sub>2</sub> − 1/T<sub>1</sub>).",[[k2(k,E,b,a),"Controlla il segno: hai scambiato le temperature."]]))));
+[[0.00100,0.00200,298,308],[0.0250,0.100,300,330],[1.50e-4,9.00e-4,400,430],[0.0400,0.0600,283,288],[2.20e-3,1.76e-2,500,550],[5.00e-5,4.00e-4,600,640],[0.130,0.390,293,313],[7.00e-3,8.40e-2,320,360],[3.60e-4,1.44e-3,350,370],[0.0120,0.0180,278,283]].forEach(([a,b,x,y])=>
+ L5.push(ex(`La costante di velocità vale ${g(a)} s⁻¹ a ${x} K e ${g(b)} s⁻¹ a ${y} K. Calcola l'energia di attivazione. ${Rt}`,num("E<sub>a</sub> (kJ/mol)",RJ*Math.log(b/a)/(1/x-1/y)/1000,"ln(k<sub>2</sub>/k<sub>1</sub>) = (E<sub>a</sub>/R)(1/T<sub>1</sub> − 1/T<sub>2</sub>).",[[RJ*Math.log10(b/a)/(1/x-1/y)/1000,"Serve il logaritmo naturale."]]))));
+[[50.0,298,308],[100,298,308],[50.0,273,283],[80.0,298,318],[35.0,288,298],[65.0,310,320],[120,500,510],[53.0,278,298],[90.0,350,360],[45.0,293,303]].forEach(([E,a,b])=>
+ L5.push(ex(`Con E<sub>a</sub> = ${g(E)} kJ/mol, di quante volte aumenta k passando da ${a} K a ${b} K? ${Rt}`,num("k<sub>2</sub>/k<sub>1</sub>",k2(1,E,a,b),"Calcola k<sub>2</sub>/k<sub>1</sub> con l'equazione di Arrhenius a due temperature."))));
+
+// 6. Concetti
+const L6=[];
+[["Un catalizzatore aumenta la velocità perché…","offre un percorso con energia di attivazione minore",["aumenta il ΔG della reazione","sposta l'equilibrio verso i prodotti"]],
+["In presenza di un catalizzatore la costante di equilibrio…","non cambia",["aumenta","diminuisce"]],
+["Un catalizzatore accelera…","sia la reazione diretta sia quella inversa",["solo la reazione diretta","solo la reazione inversa"]],
+["L'energia di attivazione è…","la barriera energetica tra reagenti e stato di transizione",["la differenza di energia tra prodotti e reagenti","l'energia liberata dalla reazione"]],
+["Aumentando la temperatura la costante di velocità di norma…","aumenta",["diminuisce","resta invariata"]],
+["Affinché un urto tra molecole porti a reazione servono…","energia sufficiente e orientazione adatta",["solo un'alta concentrazione","solo la massa adatta"]],
+["In un meccanismo a più stadi la velocità complessiva è controllata…","dallo stadio più lento",["dallo stadio più veloce","dall'ultimo stadio in ogni caso"]],
+["Un intermedio di reazione…","si forma in uno stadio e si consuma in uno successivo",["coincide con lo stato di transizione","compare sempre nell'equazione complessiva"]],
+["Lo stato di transizione corrisponde…","a un massimo di energia lungo il percorso",["a un minimo di energia","a una specie isolabile"]],
+["La molecolarità si riferisce…","a un singolo stadio elementare",["alla reazione complessiva","al numero di prodotti"]],
+["L'ordine di reazione si ricava in generale…","dagli esperimenti",["dai coefficienti dell'equazione complessiva","dal ΔH della reazione"]],
+["Per uno stadio elementare 2 A → P la velocità è proporzionale a…","[A]²",["[A]","[P]"]],
+["L'ordine di una reazione…","può essere nullo o frazionario",["è sempre un intero positivo","coincide sempre con la molecolarità"]],
+["Per una reazione di primo ordine il tempo di dimezzamento…","non dipende dalla concentrazione iniziale",["raddoppia se raddoppia [A]<sub>0</sub>","si dimezza se raddoppia [A]<sub>0</sub>"]],
+["Per una reazione di ordine zero, raddoppiando [A]<sub>0</sub> il tempo di dimezzamento…","raddoppia",["si dimezza","non cambia"]],
+["Per una reazione di secondo ordine in A, raddoppiando [A]<sub>0</sub> il tempo di dimezzamento…","si dimezza",["raddoppia","non cambia"]],
+["La costante di velocità k dipende…","dalla temperatura e dall'eventuale catalizzatore",["dalle concentrazioni iniziali","dal tempo trascorso"]],
+["Gli enzimi sono…","catalizzatori biologici",["reagenti consumati dalla reazione","sostanze che cambiano il ΔG"]],
+["Un enzima saturo di substrato catalizza con velocità…","indipendente dalla concentrazione di substrato",["proporzionale a [S]","proporzionale a [S]²"]],
+["Un catalizzatore eterogeneo…","si trova in una fase diversa da quella dei reagenti",["è sciolto insieme ai reagenti","è sempre un enzima"]],
+["Suddividendo finemente un solido reagente la velocità…","aumenta perché cresce la superficie di contatto",["diminuisce","non cambia"]],
+["Nell'equazione di Arrhenius il grafico di ln k contro 1/T ha pendenza…","−E<sub>a</sub>/R",["E<sub>a</sub>/R","−R/E<sub>a</sub>"]],
+["Il fattore pre-esponenziale A di Arrhenius è legato a…","frequenza e orientazione degli urti",["variazione di entalpia","costante di equilibrio"]],
+["La termodinamica dice se una reazione è favorita; la cinetica dice…","con quale velocità avviene",["quanto prodotto c'è all'equilibrio","quanta energia libera si ottiene"]],
+["Una miscela di H<sub>2</sub> e O<sub>2</sub> a temperatura ambiente resta invariata a lungo perché…","l'energia di attivazione è alta",["la reazione ha ΔG positivo","la reazione è endotermica"]],
+["All'equilibrio le velocità diretta e inversa sono…","uguali e diverse da zero",["entrambe nulle","diverse tra loro"]],
+["Al procedere di una reazione di primo ordine la velocità…","diminuisce",["aumenta","resta costante"]],
+["In una reazione di ordine zero la velocità…","resta costante finché c'è reagente",["diminuisce in modo esponenziale","cresce nel tempo"]],
+["Per due stadi, lento A → I e veloce I + B → P, la legge di velocità è…","v = k[A]",["v = k[A][B]","v = k[I][B]"]],
+["Un inibitore…","riduce la velocità della reazione",["aumenta la costante di equilibrio","abbassa l'energia di attivazione"]]].forEach(([x,r,w],i)=>L6.push(ex(x,pick("Risposta",r.replace(/<sub>a<\/sub>/g,"ₐ"),w.map(s=>s.replace(/<sub>a<\/sub>/g,"ₐ").replace(/<sub>0<\/sub>/g,"₀")),i,"Ripassa i concetti di base della cinetica chimica."))));
+
+const L=[{name:"1. Velocità di reazione",ex:L1},{name:"2. Legge di velocità",ex:L2},{name:"3. Leggi integrate",ex:L3},{name:"4. Tempo di dimezzamento",ex:L4},{name:"5. Arrhenius",ex:L5},{name:"6. Concetti",ex:L6}];
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;$("text").innerHTML=e.text;
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><div class="lab" id="l${k}">${q.label}</div>${q.radio?`<div role="radiogroup" aria-labelledby="l${k}">${q.opts.map((o,j)=>`<label class="rad"><input type="radio" name="q${k}" value="${j}"> <span class="ex"><span>${q.sym} =</span> ${o}</span></label>`).join("")}</div>`:q.opts?`<select id="q${k}" aria-labelledby="l${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" aria-labelledby="l${k}" inputmode="text" autocomplete="off" autocapitalize="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("");
+  $("help").hidden=!e.qs.some(q=>!q.opts)}
+function check(){L[cur].ex[n].qs.forEach((q,k)=>{const f=$("f"+k);let ok=false,msg;
+  if(q.radio){const c=document.querySelector(`input[name=q${k}]:checked`);ok=!!c&&q.opts[+c.value]===q.val;msg=!c?"Scegli un'espressione.":ok?"Corretto.":q.hint}
+  else if(q.opts){ok=$("q"+k).value===q.val;msg=ok?"Corretto.":q.hint}
+  else{const s=$("q"+k).value.trim(),v=parseNum(s);
+    if(!s||!isFinite(v))msg="Inserisci un numero (es. 0,125 oppure 1,8e-5).";
+    else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=(q.abs?0.03:Math.abs(t[0])*0.008));
+      msg=ok?"Corretto (valore calcolato: "+(q.abs?f2(q.val):s3(q.val))+").":tr?tr[1]:q.hint}}
+  f.innerHTML=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no")})}
+L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));$("go").onclick=check;load(0,0);
+}
+if(typeof module!=="undefined")module.exports={L,parseNum,s3,f2};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>
+</html>
