@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elettrochimica</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+.lab{margin-bottom:6px}.rad{display:flex !important;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer}.q .rad input{width:auto}.ex{display:flex;align-items:center;gap:6px;overflow-x:auto}.fr{display:inline-flex;flex-direction:column;text-align:center}.fr>span:first-child{border-bottom:1px solid var(--fg);padding:0 6px}.fr>span+span{padding:0 6px}sub.sp{font-size:.78em}.sp sub{font-size:.8em}#help{font-size:.85rem;opacity:.75;margin:0 0 10px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a><h1>Elettrochimica</h1>
+<p style="margin:0 0 10px;font-size:.9rem">Per ripassare ossidanti, riducenti e bilanciamento redox vai al modulo <a href="reazioni.html" style="color:inherit">sulle reazioni</a>.</p><div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<p id="help">Numeri molto piccoli o grandi: scrivi per esempio 1,8e-5 oppure 1,8x10^-5.</p>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const SUBD="₀₁₂₃₄₅₆₇₈₉", SUPD="⁰¹²³⁴⁵⁶⁷⁸⁹";
+const supn=n=>(n<0?"⁻":"")+[...String(Math.abs(n))].map(c=>SUPD[+c]).join("");
+// three significant figures, scientific notation outside 0.01–9999
+function s3(x){if(x===0)return"0";const a=Math.abs(x);
+  if(a>=0.01&&a<9999.5){return (a>=999.5?String(Math.round(x)):x.toPrecision(3)).replace(".",",")}
+  const [m,e]=x.toExponential(2).split("e");return m.replace(".",",")+"·10"+supn(+e)}
+const r3=x=>Number(x.toPrecision(3));
+function parseNum(s){s=s.trim().replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-");
+  s=s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>"^"+[...m].map(c=>c==="⁻"?"-":SUPD.indexOf(c)).join(""));
+  const m=s.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:(?:[eE]|[x×*·.]10\^?)([+-]?\d+))?$/);
+  if(m)return Number(m[1])*Math.pow(10,m[2]?+m[2]:0);
+  const p=s.match(/^10\^([+-]?\d+)$/);return p?Math.pow(10,+p[1]):NaN}
+const num=(label,v,hint,traps)=>({label:label+" (tre cifre significative)",val:v,tol:Math.abs(v)*0.011,hint,traps:(traps||[]).filter(t=>Math.abs(t[0]-v)>Math.abs(v)*0.022)});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const f2=x=>x.toFixed(2).replace(".",",");
+const d=(x,n=3)=>x.toPrecision(n).replace(".",",");
+const t=x=>x.toFixed(x%1&&Math.abs(x)<10?2:1).replace(".",",");
+const R=0.08206,K=273.15;
+function mix(a,i){const o=a.slice(1);o.splice(i%a.length,0,a[0]);return o}
+function pick(label,right,wrong,i,hint){return sel(label,mix([right,...wrong],i),right,hint)}
+const N=x=>String(x).replace("-","−").replace(".",",");
+const g=x=>{const a=Math.abs(x);if(a>=0.01&&a<9999.5)return N(a>=999.5?String(Math.round(x)):x.toPrecision(3));return s3(x).replace("-","−")};
+const V=x=>N((x>0?"+":"")+x.toFixed(2));
+const ex=(text,...qs)=>({text,qs});
+const FA=96485, NE="E = E° − (0,059/n)·log Q, a 25 °C";
+const volt=(label,v,hint,traps)=>({label:label+" (in V, tre decimali)",val:v,tol:0.006,hint,traps:(traps||[]).filter(t=>Math.abs(t[0]-v)>0.015)});
+// metal couples: ion, metal, electrons, E° (V)
+const M={Mg:["Mg<sup>2+</sup>","Mg",2,-2.37],Al:["Al<sup>3+</sup>","Al",3,-1.66],Zn:["Zn<sup>2+</sup>","Zn",2,-0.76],Fe:["Fe<sup>2+</sup>","Fe",2,-0.44],Cd:["Cd<sup>2+</sup>","Cd",2,-0.40],Ni:["Ni<sup>2+</sup>","Ni",2,-0.25],Pb:["Pb<sup>2+</sup>","Pb",2,-0.13],Cu:["Cu<sup>2+</sup>","Cu",2,0.34],Ag:["Ag<sup>+</sup>","Ag",1,0.80]};
+const gcd=(a,b)=>b?gcd(b,a%b):a, c1=n=>n>1?n+" ":"";
+// a = anode metal, c = cathode metal
+function cell(a,c){const A=M[a],C=M[c],n=A[2]*C[2]/gcd(A[2],C[2]),x=n/A[2],y=n/C[2];
+ return{n,A,C,E:+(C[3]-A[3]).toFixed(2),x,y,eq:`${c1(x)}${A[1]}(s) + ${c1(y)}${C[0]}(aq) → ${c1(x)}${A[0]}(aq) + ${c1(y)}${C[1]}(s)`}}
+const data=(...k)=>"E° (V): "+k.map(x=>`${M[x][0]}/${M[x][1]} = ${V(M[x][3])}`).join("; ")+".";
+const PAIRS="Zn Cu,Zn Ag,Fe Cu,Mg Ag,Al Cu,Ni Ag,Mg Zn,Cd Ni,Al Ni,Fe Ag,Pb Cu,Zn Pb,Mg Cu,Al Ag,Cu Ag".split(",").map(s=>s.split(" "));
+
+// 2. Pile
+const L2=[];
+PAIRS.forEach(([a,c],i)=>{const x=cell(a,c),[p,q]=i%2?[c,a]:[a,c];
+ L2.push(ex(`Si costruisce una pila con le coppie ${M[p][0]}/${M[p][1]} e ${M[q][0]}/${M[q][1]}, in condizioni standard.<br>${data(p,q)}`,
+  pick("L'anodo è l'elettrodo di",x.A[1],[x.C[1]],i,"All'anodo avviene l'ossidazione: è la coppia con E° minore."),
+  volt("E°<sub>cella</sub>",x.E,"E°cella = E°catodo − E°anodo; i potenziali non si moltiplicano per i coefficienti.",[[x.C[3]+x.A[3],"Devi sottrarre E° dell'anodo, non sommarlo."],[x.y*x.C[3]-x.x*x.A[3],"I potenziali non si moltiplicano per i coefficienti."]])))});
+PAIRS.forEach(([a,c])=>{const x=cell(a,c);
+ L2.push(ex(`Per la pila ${x.A[1]} | ${x.A[0]} (1 M) ‖ ${x.C[0]} (1 M) | ${x.C[1]} si misura E°<sub>cella</sub> = ${g(x.E)} V. Sapendo che E°(${x.A[0]}/${x.A[1]}) = ${V(x.A[3])} V, calcola E°(${x.C[0]}/${x.C[1]}).`,
+  volt("E° del catodo",x.C[3],"E°catodo = E°cella + E°anodo.",[[x.E-x.A[3],"Controlla il segno di E° dell'anodo."]])))});
+
+// 3. Spontaneità, ΔG° e K
+const L3=[];
+PAIRS.forEach(([a,c])=>{const x=cell(a,c);
+ L3.push(ex(`Calcola ΔG° per la reazione <b>${x.eq}</b><br>${data(a,c)}<br>F = 96485 C/mol.`,num("ΔG° (kJ)",-x.n*FA*x.E/1000,"ΔG° = −nFE°cella; controlla il valore di n.",[[-FA*x.E/1000,"Hai dimenticato n."],[x.n*FA*x.E/1000,"Se E° > 0, ΔG° è negativo."]])))});
+PAIRS.forEach(([a,c])=>{const x=cell(a,c);
+ L3.push(ex(`Calcola log K a 25 °C per la reazione <b>${x.eq}</b><br>${data(a,c)}<br>Usa log K = nE°/0,059.`,num("log K",x.n*x.E/0.059,"Prima calcola E°cella, poi log K = nE°/0,059.",[[x.E/0.059,"Hai dimenticato n."]])))});
+
+// 4. Nernst
+const L4=[];
+const half=(label,E,n,logQ,text,hint)=>ex(text+`<br>Usa ${NE}.`,volt(label,E-0.059/n*logQ,hint,[[E+0.059/n*logQ,"Controlla il quoziente di reazione: prodotti su reagenti."],[E-0.059*logQ,"Hai dimenticato di dividere per n."]]));
+[[0.010,0.10],[0.10,0.010],[0.50,0.0050],[0.0020,0.20],[0.040,0.0010]].forEach(([ox,red])=>L4.push(half("E",0.77,1,Math.log10(red/ox),`Coppia Fe<sup>3+</sup>/Fe<sup>2+</sup> (E° = +0,77 V): [Fe<sup>3+</sup>] = ${g(ox)} M, [Fe<sup>2+</sup>] = ${g(red)} M. Calcola il potenziale.`,"Q = [Fe²⁺]/[Fe³⁺].")));
+[["Cu",0.010],["Cu",0.0025],["Zn",0.10],["Zn",0.0010],["Ag",0.010],["Ag",0.0500],["Ni",0.020],["Al",0.0010]].forEach(([k,c])=>{const m=M[k];
+ L4.push(half("E",m[3],m[2],Math.log10(1/c),`Elettrodo ${m[0]}/${m[1]} (E° = ${V(m[3])} V) con [${m[0]}] = ${g(c)} M. Calcola il potenziale.`,"Il solido non compare in Q: Q = 1/[ione]."))});
+[["Zn","Cu",1.00,0.010],["Zn","Cu",0.0010,1.00],["Zn","Cu",0.10,0.0020],["Fe","Cu",0.50,0.050],["Mg","Ag",0.10,0.010],["Zn","Ag",0.20,0.0040],["Ni","Ag",0.010,0.50],["Al","Cu",0.10,0.20],["Cd","Ni",0.0050,0.80],["Pb","Cu",0.30,0.015]].forEach(([a,c,ca,cc])=>{const x=cell(a,c),lq=x.x*Math.log10(ca)-x.y*Math.log10(cc);
+ L4.push(half("E<sub>cella</sub>",x.E,x.n,lq,`Pila <b>${x.eq}</b> con E°<sub>cella</sub> = ${g(x.E)} V, [${x.A[0]}] = ${g(ca)} M e [${x.C[0]}] = ${g(cc)} M. Calcola E<sub>cella</sub>.`,"Q ha al numeratore lo ione prodotto e al denominatore lo ione reagente, con i coefficienti come esponenti."))});
+[["Cu",0.0010,1.00],["Zn",0.010,0.50],["Ag",0.0020,0.20],["Ni",0.0050,0.10]].forEach(([k,lo,hi])=>{const m=M[k];
+ L4.push(ex(`Pila a concentrazione con due elettrodi di ${m[1]}: [${m[0]}] = ${g(lo)} M in una semicella e ${g(hi)} M nell'altra. Calcola E<sub>cella</sub>.<br>Usa ${NE}.`,volt("E<sub>cella</sub>",0.059/m[2]*Math.log10(hi/lo),"E° = 0; Q = [ione diluito]/[ione concentrato].")))});
+[1.0,3.0,7.0].forEach(pH=>L4.push(half("E",0,2,2*pH,`Elettrodo a idrogeno con p(H<sub>2</sub>) = 1,00 bar in una soluzione a pH = ${g(pH)}. Calcola il potenziale (E° = 0,00 V).`,"2 H⁺ + 2 e⁻ → H₂: Q = p(H₂)/[H⁺]².")));
+
+// 5. Elettrolisi
+const L5=[];
+const EL=[["rame","Cu<sup>2+</sup>",63.55,2],["argento","Ag<sup>+</sup>",107.87,1],["zinco","Zn<sup>2+</sup>",65.38,2],["nichel","Ni<sup>2+</sup>",58.69,2],["alluminio","Al<sup>3+</sup>",26.98,3],["piombo","Pb<sup>2+</sup>",207.2,2]];
+[[0,2.00,1800],[1,0.500,3600],[2,5.00,900],[3,1.50,5400],[4,10.0,7200],[5,3.00,1200],[0,0.250,7200],[1,4.00,600],[4,100,3600],[2,0.800,4500]].forEach(([e,I,t])=>{const [nm,ion,MM,n]=EL[e];
+ L5.push(ex(`Si elettrolizza ${nm==="alluminio"?"un fuso":"una soluzione"} contenente ${ion} con ${g(I)} A per ${g(t)} s. Quanta massa di ${nm} si deposita? (M = ${g(MM)} g/mol; F = 96485 C/mol; resa 100 %)`,num("m (g)",MM*I*t/(n*FA),"Moli di elettroni = I·t/F; poi dividi per gli elettroni per ione.",[[MM*I*t/FA,"Hai dimenticato gli elettroni per ione."]])))});
+[[0,1.00,2.00],[1,5.00,1.50],[2,10.0,4.00],[3,0.500,0.750],[4,27.0,20.0],[5,8.00,2.50],[0,12.5,5.00],[1,0.250,0.200],[3,3.00,6.00],[2,0.100,0.300]].forEach(([e,m,I])=>{const [nm,ion,MM,n]=EL[e];
+ L5.push(ex(`Quanto tempo serve per depositare ${g(m)} g di ${nm} da ${ion} con una corrente di ${g(I)} A? (M = ${g(MM)} g/mol; F = 96485 C/mol; resa 100 %)`,num("t (s)",m/MM*n*FA/I,"Moli di metallo, poi moli di elettroni, poi carica Q = I·t.",[[m/MM*FA/I,"Hai dimenticato gli elettroni per ione."]])))});
+[[0,0.500,1200],[1,2.00,900],[2,0.750,2400],[3,0.300,1800],[5,4.00,1500]].forEach(([e,m,t])=>{const [nm,ion,MM,n]=EL[e];
+ L5.push(ex(`Quale corrente serve per depositare ${g(m)} g di ${nm} da ${ion} in ${g(t)} s? (M = ${g(MM)} g/mol; F = 96485 C/mol; resa 100 %)`,num("I (A)",m/MM*n*FA/t,"Calcola la carica necessaria e dividila per il tempo.")))});
+[["H<sub>2</sub>",2,2.00,1930],["O<sub>2</sub>",4,3.00,3600],["Cl<sub>2</sub>",2,5.00,1200],["H<sub>2</sub>",2,0.400,7200],["O<sub>2</sub>",4,1.50,900]].forEach(([gas,n,I,t])=>
+ L5.push(ex(`Un'elettrolisi a ${g(I)} A per ${g(t)} s produce ${gas}. Che volume occupa il gas a 25,0 °C e 1,00 atm? (F = 96485 C/mol; R = 0,08206 L·atm·mol⁻¹·K⁻¹; ${n} elettroni per molecola)`,num("V (L)",I*t/(n*FA)*0.08206*298.15,"Moli di gas = I·t/(nF), poi V = nRT/P."))));
+
+// 6. Concetti
+const L6=[];
+[["In una pila, all'anodo avviene…","l'ossidazione",["la riduzione","la neutralizzazione"]],["In una cella elettrolitica, al catodo avviene…","la riduzione",["l'ossidazione","la precipitazione di un sale"]],["In una pila il polo negativo è…","l'anodo",["il catodo","il ponte salino"]],["In una cella elettrolitica l'anodo è collegato…","al polo positivo del generatore",["al polo negativo del generatore","al ponte salino"]],["In una pila gli elettroni nel circuito esterno vanno…","dall'anodo al catodo",["dal catodo all'anodo","attraverso il ponte salino"]],["Il ponte salino serve a…","mantenere l'elettroneutralità delle semicelle",["trasportare elettroni","fornire energia alla pila"]],["L'agente riducente è la specie che…","si ossida",["si riduce","non cambia numero di ossidazione"]],["Un E° di riduzione molto positivo indica…","un forte ossidante",["un forte riducente","una reazione veloce"]],["Il potenziale dell'elettrodo standard a idrogeno è…","zero per convenzione",["misurato pari a 1,23 V","dipendente dal metallo usato"]],["Se E°cella è positivo, ΔG° è…","negativo",["positivo","nullo"]],["Quando una pila è scarica (all'equilibrio)…","E = 0 e Q = K",["E° = 0 e Q = 1","E = E° e Q = K"]],["Moltiplicando per 2 una semireazione, E°…","non cambia",["raddoppia","si dimezza"]],["L'elettrolisi è un processo…","non spontaneo, che richiede energia elettrica",["spontaneo, che produce energia","senza trasferimento di elettroni"]],["La carica di una mole di elettroni è circa…","96485 C",["6,022·10²³ C","1,602·10⁻¹⁹ C"]],["Lo zinco protegge il ferro dalla corrosione perché…","ha E° minore e si ossida al suo posto",["ha E° maggiore del ferro","non conduce la corrente"]],["La corrosione del ferro richiede in genere…","ossigeno e acqua",["solo azoto","solo luce"]],["Il rame non sviluppa H₂ in HCl diluito perché…","il suo E° è maggiore di zero",["il suo E° è molto negativo","è insolubile per ragioni cinetiche"]],["Il magnesio in acido forte…","si ossida sviluppando H₂",["si riduce sviluppando O₂","non reagisce"]],["In un suolo sommerso e povero di ossigeno l'ambiente diventa…","più riducente",["più ossidante","invariato"]],["In un ambiente riducente il ferro tende a trovarsi come…","Fe²⁺",["Fe³⁺","ossido ferrico"]],["Per MnO₄⁻/Mn²⁺, aumentando il pH il potenziale…","diminuisce",["aumenta","non cambia"]],["Per Fe³⁺/Fe²⁺, diluendo nella stessa misura entrambi gli ioni, E…","resta invariato",["aumenta","diminuisce"]],["In una pila a concentrazione E° è…","zero",["positivo","negativo"]],["In una pila a concentrazione il catodo è la semicella…","più concentrata",["più diluita","a temperatura minore"]],["Nell'equazione di Nernst, i solidi puri in Q…","non compaiono",["compaiono con la loro massa","compaiono con la densità"]],["Un accumulatore durante la ricarica funziona come…","cella elettrolitica",["pila","ponte salino"]],["Nell'elettrolisi dell'acqua al catodo si sviluppa…","idrogeno",["ossigeno","ozono"]],["Nell'elettrolisi dell'acqua i volumi di H₂ e O₂ stanno nel rapporto…","2 : 1",["1 : 1","1 : 2"]],["La massa depositata al catodo è proporzionale…","alla carica che ha attraversato la cella",["al volume della soluzione","alla superficie dell'anodo"]],["Una reazione di disproporzione è quella in cui…","la stessa specie si ossida e si riduce",["due specie si ossidano","nessuna specie cambia numero di ossidazione"]]].forEach(([x,r,w],i)=>L6.push(ex(x,pick("Risposta",r,w,i,"Ripassa pile, potenziali ed elettrolisi."))));
+
+const L=[{name:"1. Pile",ex:L2},{name:"2. ΔG° e K",ex:L3},{name:"3. Equazione di Nernst",ex:L4},{name:"4. Elettrolisi",ex:L5},{name:"5. Concetti",ex:L6}];
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;$("text").innerHTML=e.text;
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><div class="lab" id="l${k}">${q.label}</div>${q.radio?`<div role="radiogroup" aria-labelledby="l${k}">${q.opts.map((o,j)=>`<label class="rad"><input type="radio" name="q${k}" value="${j}"> <span class="ex"><span>${q.sym} =</span> ${o}</span></label>`).join("")}</div>`:q.opts?`<select id="q${k}" aria-labelledby="l${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" aria-labelledby="l${k}" inputmode="text" autocomplete="off" autocapitalize="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("");
+  $("help").hidden=!e.qs.some(q=>!q.opts)}
+function check(){L[cur].ex[n].qs.forEach((q,k)=>{const f=$("f"+k);let ok=false,msg;
+  if(q.radio){const c=document.querySelector(`input[name=q${k}]:checked`);ok=!!c&&q.opts[+c.value]===q.val;msg=!c?"Scegli un'espressione.":ok?"Corretto.":q.hint}
+  else if(q.opts){ok=$("q"+k).value===q.val;msg=ok?"Corretto.":q.hint}
+  else{const s=$("q"+k).value.trim(),v=parseNum(s);
+    if(!s||!isFinite(v))msg="Inserisci un numero (es. 0,125 oppure 1,8e-5).";
+    else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=(q.abs?0.03:Math.abs(t[0])*0.008));
+      msg=ok?"Corretto (valore calcolato: "+(q.abs?f2(q.val):s3(q.val))+").":tr?tr[1]:q.hint}}
+  f.innerHTML=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no")})}
+L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));$("go").onclick=check;load(0,0);
+}
+if(typeof module!=="undefined")module.exports={L,parseNum,s3,f2};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>
+</html>
