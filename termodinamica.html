@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Termodinamica</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1f6f54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chimica">
+<style>
+:root{--bg:#f7f7f4;--fg:#1d2320;--card:#fff;--line:#c9cec9;--acc:#1f6f54;--ok:#1f6f54;--no:#a33a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--fg:#e8ece9;--card:#1f2522;--line:#414a45;--acc:#5cc3a0;--ok:#5cc3a0;--no:#ef8d7c}}
+body{margin:0 auto;max-width:640px;padding:16px 12px;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+h1{font-size:1.35rem;margin:0 0 10px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,#go{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#nav{margin-bottom:12px}
+#lv{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.q{margin:0 0 12px}.q label{display:block;margin-bottom:4px}.q input{width:9em}.q select{max-width:100%}
+.f{margin-top:4px;font-size:.92rem}.ok{color:var(--ok)}.no{color:var(--no)}
+svg{width:100%;height:auto}svg text{fill:var(--fg);font-size:18px}
+footer{font-size:.75rem;opacity:.7;margin-top:16px}
+.lab{margin-bottom:6px}.rad{display:flex !important;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;cursor:pointer}.q .rad input{width:auto}.ex{display:flex;align-items:center;gap:6px;overflow-x:auto}.fr{display:inline-flex;flex-direction:column;text-align:center}.fr>span:first-child{border-bottom:1px solid var(--fg);padding:0 6px}.fr>span+span{padding:0 6px}sub.sp{font-size:.78em}.sp sub{font-size:.8em}#help{font-size:.85rem;opacity:.75;margin:0 0 10px}
+</style>
+</head>
+<body>
+<a href="index.html" style="display:inline-block;margin:0 0 8px;color:inherit">← Palestra di Chimica</a><h1>Termodinamica</h1>
+<div id="lv"></div>
+<div id="nav"><button id="prev" aria-label="Esercizio precedente">‹</button> <select id="ex" aria-label="Esercizio"></select> <button id="next" aria-label="Esercizio successivo">›</button> <button id="rnd">A caso</button></div>
+<div class="card" id="text"></div>
+<div id="qs"></div>
+<p id="help">Numeri molto piccoli o grandi: scrivi per esempio 1,8e-5 oppure 1,8x10^-5.</p>
+<button id="go">Controlla</button>
+<footer>© 2026 Pellegrino Conte, Università di Palermo · Solo uso non commerciale · <a style="color:inherit" href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial 1.0.0</a></footer>
+<script>
+const SUBD="₀₁₂₃₄₅₆₇₈₉", SUPD="⁰¹²³⁴⁵⁶⁷⁸⁹";
+const supn=n=>(n<0?"⁻":"")+[...String(Math.abs(n))].map(c=>SUPD[+c]).join("");
+// three significant figures, scientific notation outside 0.01–9999
+function s3(x){if(x===0)return"0";const a=Math.abs(x);
+  if(a>=0.01&&a<9999.5){return (a>=999.5?String(Math.round(x)):x.toPrecision(3)).replace(".",",")}
+  const [m,e]=x.toExponential(2).split("e");return m.replace(".",",")+"·10"+supn(+e)}
+const r3=x=>Number(x.toPrecision(3));
+function parseNum(s){s=s.trim().replace(/\s/g,"").replace(/,/g,".").replace(/−/g,"-");
+  s=s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>"^"+[...m].map(c=>c==="⁻"?"-":SUPD.indexOf(c)).join(""));
+  const m=s.match(/^([+-]?(?:\d+\.?\d*|\.\d+))(?:(?:[eE]|[x×*·.]10\^?)([+-]?\d+))?$/);
+  if(m)return Number(m[1])*Math.pow(10,m[2]?+m[2]:0);
+  const p=s.match(/^10\^([+-]?\d+)$/);return p?Math.pow(10,+p[1]):NaN}
+const num=(label,v,hint,traps)=>({label:label+" (tre cifre significative)",val:v,tol:Math.abs(v)*0.011,hint,traps:(traps||[]).filter(t=>Math.abs(t[0]-v)>Math.abs(v)*0.022)});
+const sel=(label,opts,right,hint)=>({label,opts,val:right,hint});
+const f2=x=>x.toFixed(2).replace(".",",");
+const d=(x,n=3)=>x.toPrecision(n).replace(".",",");
+const t=x=>x.toFixed(x%1&&Math.abs(x)<10?2:1).replace(".",",");
+const R=0.08206,K=273.15;
+function mix(a,i){const o=a.slice(1);o.splice(i%a.length,0,a[0]);return o}
+function pick(label,right,wrong,i,hint){return sel(label,mix([right,...wrong],i),right,hint)}
+const N=x=>String(x).replace("-","−").replace(".",",");
+const P=x=>x<0?"("+N(x)+")":N(x);
+const RJ=8.314;
+// ΔHf° (kJ/mol), S° (J/(mol·K)), ΔGf° (kJ/mol), 298 K
+const TD={"H2(g)":[0,130.7,0],"O2(g)":[0,205.2,0],"N2(g)":[0,191.6,0],"Cl2(g)":[0,223.1,0],"C(s)":[0,5.7,0],"S(s)":[0,32.1,0],
+"H2O(l)":[-285.8,70.0,-237.1],"H2O(g)":[-241.8,188.8,-228.6],"CO2(g)":[-393.5,213.8,-394.4],"CO(g)":[-110.5,197.7,-137.2],"CH4(g)":[-74.6,186.3,-50.5],
+"NH3(g)":[-45.9,192.8,-16.4],"NO(g)":[91.3,210.8,87.6],"NO2(g)":[33.2,240.1,51.3],"N2O4(g)":[11.1,304.4,99.8],"SO2(g)":[-296.8,248.2,-300.1],"SO3(g)":[-395.7,256.8,-371.1],
+"C2H5OH(l)":[-277.6,160.7,-174.8],"C6H12O6(s)":[-1273.3,212.1,-910.4],"CaCO3(s)":[-1207.6,91.7,-1129.1],"CaO(s)":[-634.9,38.1,-603.3],
+"C2H6(g)":[-84.0,229.2,-32.0],"C3H8(g)":[-103.8,270.3,-23.4],"C2H2(g)":[227.4,200.9,209.9],"C2H4(g)":[52.4,219.3,68.4],"H2S(g)":[-20.6,205.8,-33.4],"HCl(g)":[-92.3,186.9,-95.3]};
+const RX=[
+[[1,"CH4(g)"],[2,"O2(g)"]],[[1,"CO2(g)"],[2,"H2O(l)"]],
+[[1,"N2(g)"],[3,"H2(g)"]],[[2,"NH3(g)"]],
+[[2,"SO2(g)"],[1,"O2(g)"]],[[2,"SO3(g)"]],
+[[2,"CO(g)"],[1,"O2(g)"]],[[2,"CO2(g)"]],
+[[1,"C6H12O6(s)"],[6,"O2(g)"]],[[6,"CO2(g)"],[6,"H2O(l)"]],
+[[1,"C2H5OH(l)"],[3,"O2(g)"]],[[2,"CO2(g)"],[3,"H2O(l)"]],
+[[1,"CaCO3(s)"]],[[1,"CaO(s)"],[1,"CO2(g)"]],
+[[2,"NO(g)"],[1,"O2(g)"]],[[2,"NO2(g)"]],
+[[2,"NO2(g)"]],[[1,"N2O4(g)"]],
+[[1,"C3H8(g)"],[5,"O2(g)"]],[[3,"CO2(g)"],[4,"H2O(l)"]],
+[[2,"C2H6(g)"],[7,"O2(g)"]],[[4,"CO2(g)"],[6,"H2O(l)"]],
+[[1,"C2H4(g)"],[1,"H2(g)"]],[[1,"C2H6(g)"]],
+[[2,"H2S(g)"],[3,"O2(g)"]],[[2,"SO2(g)"],[2,"H2O(g)"]],
+[[2,"C2H2(g)"],[5,"O2(g)"]],[[4,"CO2(g)"],[2,"H2O(l)"]],
+[[1,"H2(g)"],[1,"Cl2(g)"]],[[2,"HCl(g)"]]];
+const REACT=[];for(let i=0;i<RX.length;i+=2)REACT.push([RX[i],RX[i+1]]);
+const fm=s=>s.replace(/^(.*?)(\((?:g|l|s)\))$/,(m,f,st)=>f.replace(/\d+/g,"<sub>$&</sub>")+st);
+const eq=([a,b])=>[a,b].map(s=>s.map(([n,x])=>(n>1?n+" ":"")+fm(x)).join(" + ")).join(" → ");
+const delta=([a,b],k)=>b.reduce((s,[n,x])=>s+n*TD[x][k],0)-a.reduce((s,[n,x])=>s+n*TD[x][k],0);
+const table=([a,b],k,name,unit)=>`${name} (${unit}): `+[...new Set([...a,...b].map(y=>y[1]))].map(x=>`${fm(x)} = ${N(TD[x][k])}`).join("; ")+".";
+const ex=(text,...qs)=>({text,qs});
+const g3=x=>N(Math.abs(x)<100?x.toPrecision(3):x);
+const T2=x=>N(x.toFixed(2)), T1=x=>N(x.toFixed(1));
+const WHY="Prodotti meno reagenti, ciascuno moltiplicato per il suo coefficiente.";
+
+// 1. Primo principio e calorimetria
+const L1=[];
+[["assorbe",350,"compie",120],["cede",200,"subisce",450],["assorbe",800,"subisce",150],["cede",190,"compie",160],["assorbe",125,"compie",300],["cede",640,"subisce",210],["assorbe",1500,"compie",420],["cede",275,"compie",180]].forEach(([a,q,b,w])=>{
+ const Q=a==="assorbe"?q:-q,W=b==="compie"?w:-w,v=Q-W;
+ L1.push(ex(`Un sistema ${a} ${q} J di calore e ${b} un lavoro di ${w} J. Calcola ΔU con la convenzione ΔU = q − w (w: lavoro compiuto dal sistema).`,
+  num("ΔU (J)",v,"q è positivo se assorbito; w è positivo se compiuto dal sistema.",[[Q+W,"Attenzione al segno del lavoro."]])))});
+[["acqua",4.184,250,20,65],["acqua",4.184,1500,15,90],["alluminio",0.897,120,25,180],["rame",0.385,500,22,140],["ferro",0.449,850,18,210],["etanolo",2.44,75,10,55],["sabbia asciutta",0.835,2000,12,38],["ghiaccio",2.09,300,-25,-5]].forEach(([s,c,m,t1,t2])=>
+ L1.push(ex(`Quanto calore serve per portare ${g3(m)} g di ${s} da ${T1(t1)} °C a ${T1(t2)} °C? (c = ${N(c)} J·g⁻¹·K⁻¹)`,
+  num("q (kJ)",m*c*(t2-t1)/1000,"q = m·c·ΔT, poi converti in kJ.",[[m*c*(t2-t1),"Il risultato richiesto è in kJ."]]))));
+[[100,4.184,850,22,25.4],[250,4.184,1900,19,21.1],[150,4.184,2600,20,24.3],[500,4.184,5200,18,20.6],[200,4.184,1300,21,22.8],[180,4.184,2500,23,26.3],[300,4.184,4100,17,20.9]].forEach(([m,c,q,t1,t2])=>{
+ const v=q/(m*(t2-t1));
+ L1.push(ex(`${m} g di una soluzione assorbono ${q} J e passano da ${T2(t1)} °C a ${T2(t2)} °C. Calcola il calore specifico della soluzione.`,num("c (J·g⁻¹·K⁻¹)",v,"c = q / (m·ΔT).")))});
+[[2000,100,90,200,20],[0,50,80,150,25],[0,200,60,100,15],[0,75,95,225,18],[0,120,45,180,12],[0,300,70,100,22],[0,40,100,160,20]].forEach(([_,m1,t1,m2,t2])=>{
+ const v=(m1*t1+m2*t2)/(m1+m2);
+ L1.push(ex(`Si mescolano ${g3(m1)} g di acqua a ${T1(t1)} °C con ${g3(m2)} g di acqua a ${T1(t2)} °C in un recipiente isolato. Qual è la temperatura finale?`,
+  num("T finale (°C)",v,"Il calore ceduto dall'acqua calda è uguale a quello assorbito dall'acqua fredda.",[[(t1+t2)/2,"Le due masse sono diverse: serve la media pesata."]])))});
+
+// 2. Entalpia e legge di Hess
+const L2=[];
+REACT.forEach(r=>L2.push(ex(`Calcola ΔH° a 298 K per la reazione:<br><b>${eq(r)}</b><br>${table(r,0,"ΔH<sub>f</sub>°","kJ/mol")}`,
+ num("ΔH° (kJ)",delta(r,0),WHY,[[-delta(r,0),"Hai invertito: prodotti meno reagenti."]]))));
+[["CH4(g)",16.04,-890.6,4.00],["C2H5OH(l)",46.07,-1367,10.0],["C6H12O6(s)",180.2,-2802,25.0],["C3H8(g)",44.10,-2219,100],["CO(g)",28.01,-283.0,56.0],["H2(g)",2.016,-285.8,5.00],["C(s)",12.01,-393.5,500]].forEach(([x,M,h,m])=>
+ L2.push(ex(`La combustione di ${fm(x)} ha ΔH° = ${N(h)} kJ/mol. Quanto calore si libera bruciandone ${N(m.toPrecision(3))} g? (M = ${N(M)} g/mol)`,
+  num("Calore liberato (kJ)",m/M*Math.abs(h),"Calcola prima le moli, poi moltiplica per |ΔH°|.",[[m*Math.abs(h),"ΔH° è riferito a una mole, non a un grammo."]]))));
+[["C(s) + O<sub>2</sub>(g) → CO<sub>2</sub>(g)",-393.5,"CO(g) + ½ O<sub>2</sub>(g) → CO<sub>2</sub>(g)",-283.0,"C(s) + ½ O<sub>2</sub>(g) → CO(g)",1,-1],
+["S(s) + O<sub>2</sub>(g) → SO<sub>2</sub>(g)",-296.8,"SO<sub>2</sub>(g) + ½ O<sub>2</sub>(g) → SO<sub>3</sub>(g)",-98.9,"S(s) + 3/2 O<sub>2</sub>(g) → SO<sub>3</sub>(g)",1,1],
+["N<sub>2</sub>(g) + O<sub>2</sub>(g) → 2 NO(g)",182.6,"2 NO(g) + O<sub>2</sub>(g) → 2 NO<sub>2</sub>(g)",-116.2,"N<sub>2</sub>(g) + 2 O<sub>2</sub>(g) → 2 NO<sub>2</sub>(g)",1,1],
+["H<sub>2</sub>(g) + ½ O<sub>2</sub>(g) → H<sub>2</sub>O(l)",-285.8,"H<sub>2</sub>(g) + ½ O<sub>2</sub>(g) → H<sub>2</sub>O(g)",-241.8,"H<sub>2</sub>O(l) → H<sub>2</sub>O(g)",-1,1]].forEach(([a,x,b,y,t,i,j])=>
+ L2.push(ex(`Usa la legge di Hess.<br>(1) ${a}, ΔH° = ${N(x)} kJ<br>(2) ${b}, ΔH° = ${N(y)} kJ<br>Calcola ΔH° per: <b>${t}</b>`,
+  num("ΔH° (kJ)",i*x+j*y,"Se inverti una reazione, cambia il segno di ΔH°.",[[x+y,"Controlla quale reazione va invertita."]]))));
+[["CH3OH(l)","CH<sub>3</sub>OH(l) + 3/2 O<sub>2</sub>(g) → CO<sub>2</sub>(g) + 2 H<sub>2</sub>O(l)",-726.1,1,2],
+["C6H6(l)","C<sub>6</sub>H<sub>6</sub>(l) + 15/2 O<sub>2</sub>(g) → 6 CO<sub>2</sub>(g) + 3 H<sub>2</sub>O(l)",-3267.6,6,3],
+["CH3COOH(l)","CH<sub>3</sub>COOH(l) + 2 O<sub>2</sub>(g) → 2 CO<sub>2</sub>(g) + 2 H<sub>2</sub>O(l)",-874.2,2,2],
+["C8H18(l)","C<sub>8</sub>H<sub>18</sub>(l) + 25/2 O<sub>2</sub>(g) → 8 CO<sub>2</sub>(g) + 9 H<sub>2</sub>O(l)",-5470.5,8,9]].forEach(([x,e,h,c,w])=>
+ L2.push(ex(`Per la combustione <b>${e}</b> si ha ΔH° = ${N(h.toFixed(1))} kJ. Calcola l'entalpia di formazione standard di ${fm(x)}.<br>ΔH<sub>f</sub>° (kJ/mol): CO<sub>2</sub>(g) = −393,5; H<sub>2</sub>O(l) = −285,8; O<sub>2</sub>(g) = 0.`,
+  num("ΔH<sub>f</sub>° (kJ/mol)",c*(-393.5)+w*(-285.8)-h,"ΔH° = ΣΔH<sub>f</sub>°(prodotti) − ΣΔH<sub>f</sub>°(reagenti): isola l'incognita."))));
+
+// 3. Entropia
+const L3=[];
+REACT.filter(r=>Math.abs(delta(r,1))>8).forEach(r=>L3.push(ex(`Calcola ΔS° a 298 K per la reazione:<br><b>${eq(r)}</b><br>${table(r,1,"S°","J·mol⁻¹·K⁻¹")}`,
+ num("ΔS° (J/K)",delta(r,1),WHY+" Anche gli elementi hanno S° diversa da zero.",[[-delta(r,1),"Hai invertito: prodotti meno reagenti."]]))));
+[["la fusione del ghiaccio",6.01,273.15],["l'ebollizione dell'acqua",40.7,373.15],["l'ebollizione dell'etanolo",38.6,351.4],["l'ebollizione del benzene",30.7,353.2],["la fusione del benzene",9.87,278.7],["l'ebollizione dell'ammoniaca",23.3,239.8]].forEach(([x,h,T])=>
+ L3.push(ex(`Calcola la variazione di entropia molare per ${x} alla temperatura di transizione (ΔH = ${N(h)} kJ/mol; T = ${N(T)} K).`,
+  num("ΔS (J·mol⁻¹·K⁻¹)",h*1000/T,"Alla transizione di fase ΔS = ΔH/T; converti i kJ in J.",[[h/T,"ΔH è in kJ: convertilo in J."]]))));
+[["H<sub>2</sub>O(l) → H<sub>2</sub>O(g)","positivo"],["H<sub>2</sub>O(l) → H<sub>2</sub>O(s)","negativo"],["CaCO<sub>3</sub>(s) → CaO(s) + CO<sub>2</sub>(g)","positivo"],["N<sub>2</sub>(g) + 3 H<sub>2</sub>(g) → 2 NH<sub>3</sub>(g)","negativo"],["NaCl(s) → Na<sup>+</sup>(aq) + Cl<sup>−</sup>(aq)","positivo"],["Ag<sup>+</sup>(aq) + Cl<sup>−</sup>(aq) → AgCl(s)","negativo"],["I<sub>2</sub>(s) → I<sub>2</sub>(g)","positivo"],["2 NO<sub>2</sub>(g) → N<sub>2</sub>O<sub>4</sub>(g)","negativo"],["2 H<sub>2</sub>O<sub>2</sub>(l) → 2 H<sub>2</sub>O(l) + O<sub>2</sub>(g)","positivo"]].forEach(([x,r],i)=>
+ L3.push(ex(`Senza calcoli: qual è il segno di ΔS del sistema per <b>${x}</b>?`,pick("ΔS è…",r,[r==="positivo"?"negativo":"positivo","nullo"],i,"Conta soprattutto le moli di gas e guarda gli stati di aggregazione."))));
+[["2 SO<sub>3</sub>(g) → 2 SO<sub>2</sub>(g) + O<sub>2</sub>(g)","positivo"],["NH<sub>3</sub>(g) + HCl(g) → NH<sub>4</sub>Cl(s)","negativo"],["CO<sub>2</sub>(s) → CO<sub>2</sub>(g)","positivo"],["Ca<sup>2+</sup>(aq) + CO<sub>3</sub><sup>2−</sup>(aq) → CaCO<sub>3</sub>(s)","negativo"],["C<sub>2</sub>H<sub>5</sub>OH(l) → C<sub>2</sub>H<sub>5</sub>OH(g)","positivo"],["O<sub>2</sub>(g) → O<sub>2</sub>(aq)","negativo"]].forEach(([x,r],i)=>
+ { if(L3.length<30) L3.push(ex(`Senza calcoli: qual è il segno di ΔS del sistema per <b>${x}</b>?`,pick("ΔS è…",r,[r==="positivo"?"negativo":"positivo","nullo"],i,"Conta soprattutto le moli di gas e guarda gli stati di aggregazione."))); });
+
+// 4. Energia libera
+const L4=[];
+[[-92.2,-198.7,298],[178.3,160.5,298],[178.3,160.5,1200],[-197.8,-188.0,500],[57.2,175.9,298],[57.2,175.9,400],[-571.6,-326.6,298],[131.3,133.8,800],[40.7,109.0,350],[-124.9,230.4,298]].forEach(([h,s,T])=>{
+ const v=h-T*s/1000;
+ L4.push(ex(`Una reazione ha ΔH = ${T1(h)} kJ e ΔS = ${T1(s)} J/K. Calcola ΔG a ${T} K.`,
+  num("ΔG (kJ)",v,"ΔG = ΔH − TΔS, con ΔS convertita in kJ/K.",[[h-T*s,"ΔS è in J/K: convertila in kJ/K."]])))});
+REACT.filter(r=>Math.abs(delta(r,2))>4).slice(0,12).forEach(r=>L4.push(ex(`Calcola ΔG° a 298 K per la reazione:<br><b>${eq(r)}</b><br>${table(r,2,"ΔG<sub>f</sub>°","kJ/mol")}`,
+ num("ΔG° (kJ)",delta(r,2),WHY,[[-delta(r,2),"Hai invertito: prodotti meno reagenti."]]))));
+[[178.3,160.5],[131.3,133.8],[40.7,109.0],[-92.2,-198.7],[57.2,175.9],[30.9,93.2],[206.1,214.7],[-197.8,-188.0]].forEach(([h,s])=>
+ L4.push(ex(`Per una reazione ΔH° = ${T1(h)} kJ e ΔS° = ${T1(s)} J/K, considerate indipendenti dalla temperatura. A quale temperatura ΔG° cambia segno?`,
+  num("T (K)",h*1000/s,"Poni ΔG° = 0: T = ΔH°/ΔS°, con le stesse unità di energia.",[[h/s,"ΔH° è in kJ e ΔS° in J/K."]]))));
+
+// 5. Energia libera ed equilibrio
+const L5=[];
+[[-5.7,298],[11.4,298],[-17.1,298],[4.73,298],[-32.9,298],[27.1,298],[-10.0,500],[15.0,350],[-2.50,310],[8.00,278]].forEach(([g,T])=>
+ L5.push(ex(`Per una reazione ΔG° = ${N(g.toPrecision(3))} kJ/mol a ${T} K. Calcola la costante di equilibrio. (R = 8,314 J·mol⁻¹·K⁻¹)`,
+  num("K",Math.exp(-g*1000/(RJ*T)),"ΔG° = −RT ln K, quindi K = e<sup>−ΔG°/RT</sup>.",[[Math.exp(g*1000/(RJ*T)),"Controlla il segno dell'esponente."]]))));
+[[1.8e-5,298],[1.0e-14,298],[4.5e8,298],[1.8e-10,298],[6.8e-4,298],[55,700],[0.14,298],[3.4e4,298],[2.5e-3,500],[7.2,350]].forEach(([k,T])=>
+ L5.push(ex(`Una reazione ha K = ${s3(k)} a ${T} K. Calcola ΔG°. (R = 8,314 J·mol⁻¹·K⁻¹)`,
+  num("ΔG° (kJ/mol)",-RJ*T*Math.log(k)/1000,"ΔG° = −RT ln K (logaritmo naturale); converti in kJ.",[[-RJ*T*Math.log10(k)/1000,"Serve il logaritmo naturale, non quello decimale."]]))));
+[[-10.0,0.010,298],[-10.0,500,298],[5.00,0.0010,298],[5.00,20,298],[-25.0,1.0e3,298],[12.0,1.0e-4,298],[-3.00,50,310],[8.00,0.050,350],[-40.0,2.0e4,500],[20.0,1.0e-6,298]].forEach(([g,q,T])=>
+ L5.push(ex(`ΔG° = ${N(g.toPrecision(3))} kJ/mol a ${T} K. Calcola ΔG quando il quoziente di reazione è Q = ${s3(q)}. (R = 8,314 J·mol⁻¹·K⁻¹)`,
+  num("ΔG (kJ/mol)",g+RJ*T*Math.log(q)/1000,"ΔG = ΔG° + RT ln Q.",[[g-RJ*T*Math.log(q)/1000,"Controlla il segno davanti a RT ln Q."]]))));
+
+// 6. Concetti
+const L6=[];
+[["Una funzione di stato dipende…","solo dallo stato iniziale e finale",["dal percorso seguito","dalla velocità della trasformazione"]],
+["Quale di queste NON è una funzione di stato?","il calore",["l'entalpia","l'entropia"]],
+["In un sistema isolato…","non si scambiano né energia né materia",["si scambia energia ma non materia","si scambiano energia e materia"]],
+["In un sistema chiuso…","si può scambiare energia ma non materia",["non si scambia nulla","si può scambiare materia ma non energia"]],
+["A pressione costante, con solo lavoro di volume, il calore scambiato è uguale a…","ΔH",["ΔU","ΔG"]],
+["A volume costante, senza altri lavori, il calore scambiato è uguale a…","ΔU",["ΔH","ΔS"]],
+["Una reazione esotermica ha…","ΔH < 0",["ΔH > 0","ΔG sempre positivo"]],
+["L'entalpia di formazione standard di un elemento nel suo stato di riferimento è…","zero",["positiva","uguale alla sua entropia"]],
+["Il secondo principio afferma che in un processo spontaneo…","l'entropia dell'universo aumenta",["l'entropia del sistema aumenta sempre","l'energia dell'universo diminuisce"]],
+["Il terzo principio riguarda l'entropia di un cristallo perfetto…","a 0 K, dove vale zero",["a 298 K","alla temperatura di fusione"]],
+["Il principio zero permette di definire…","la temperatura",["l'entalpia","il lavoro"]],
+["A T e P costanti un processo è spontaneo se…","ΔG < 0",["ΔH < 0","ΔS < 0"]],
+["A T e P costanti il sistema è all'equilibrio quando…","ΔG = 0",["ΔG° = 0","ΔH = 0"]],
+["Se ΔH < 0 e ΔS > 0, la reazione è spontanea…","a tutte le temperature",["solo ad alta temperatura","solo a bassa temperatura"]],
+["Se ΔH > 0 e ΔS < 0, la reazione è spontanea…","a nessuna temperatura",["solo ad alta temperatura","solo a bassa temperatura"]],
+["Se ΔH > 0 e ΔS > 0, la reazione è spontanea…","solo ad alta temperatura",["solo a bassa temperatura","a tutte le temperature"]],
+["Se ΔH < 0 e ΔS < 0, la reazione è spontanea…","solo a bassa temperatura",["solo ad alta temperatura","a nessuna temperatura"]],
+["Se ΔG° < 0, la costante di equilibrio è…","maggiore di 1",["minore di 1","negativa"]],
+["Una reazione con ΔG molto negativo…","può essere lentissima",["è certamente veloce","ha energia di attivazione nulla"]],
+["Un catalizzatore modifica…","l'energia di attivazione, non il ΔG",["il ΔG della reazione","la costante di equilibrio"]],
+["Il diamante a condizioni ambiente non diventa grafite in modo apprezzabile perché…","la trasformazione è cineticamente impedita",["ha ΔG positivo","la grafite ha energia libera maggiore"]],
+["La dissoluzione endotermica di un sale può essere spontanea perché…","il termine TΔS supera ΔH",["ΔH è negativo","non aumenta il disordine"]],
+["Nella convenzione ΔU = q − w, w è positivo quando…","il sistema compie lavoro",["il sistema riceve lavoro","il calore è ceduto"]],
+["Un gas che si espande contro una pressione esterna costante compie un lavoro pari a…","P esterna × ΔV",["V × ΔP","nRT sempre"]],
+["Il calore e il lavoro sono…","modi di trasferire energia",["forme di energia possedute dal sistema","funzioni di stato"]],
+["Per la stessa sostanza, l'entropia è maggiore nello stato…","gassoso",["liquido","solido"]],
+["La legge di Hess è una conseguenza del fatto che l'entalpia…","è una funzione di stato",["è sempre negativa","dipende dal percorso"]],
+["Se si moltiplica una reazione per 2, il suo ΔH°…","raddoppia",["resta uguale","si eleva al quadrato"]],
+["Se si inverte una reazione, il suo ΔG°…","cambia segno",["resta uguale","diventa il reciproco"]],
+["All'equilibrio il quoziente di reazione Q è…","uguale a K",["uguale a zero","uguale a 1 in ogni caso"]]].forEach(([x,r,w],i)=>L6.push(ex(x,pick("Risposta",r,w,i,"Ripassa la definizione e i tre principi."))));
+
+const L=[{name:"1. Primo principio e calore",ex:L1},{name:"2. Entalpia e legge di Hess",ex:L2},{name:"3. Entropia",ex:L3},{name:"4. Energia libera",ex:L4},{name:"5. ΔG ed equilibrio",ex:L5},{name:"6. Concetti",ex:L6}];
+if(typeof document!=="undefined"){
+let cur=0,n=0; const $=id=>document.getElementById(id);
+function load(i,k){cur=i;const N=L[i].ex.length;n=(k+N)%N;const e=L[i].ex[n];[...$("lv").children].forEach((b,j)=>b.className=j===i?"on":"");
+  $("ex").innerHTML=L[i].ex.map((_,j)=>`<option value="${j}">Esercizio ${j+1} di ${N}</option>`).join("");$("ex").value=n;$("text").innerHTML=e.text;
+  $("qs").innerHTML=e.qs.map((q,k)=>`<div class="q card"><div class="lab" id="l${k}">${q.label}</div>${q.radio?`<div role="radiogroup" aria-labelledby="l${k}">${q.opts.map((o,j)=>`<label class="rad"><input type="radio" name="q${k}" value="${j}"> <span class="ex"><span>${q.sym} =</span> ${o}</span></label>`).join("")}</div>`:q.opts?`<select id="q${k}" aria-labelledby="l${k}"><option value="">Scegli…</option>${q.opts.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input id="q${k}" aria-labelledby="l${k}" inputmode="text" autocomplete="off" autocapitalize="off">`}<div class="f" id="f${k}" aria-live="polite"></div></div>`).join("");
+  $("help").hidden=!e.qs.some(q=>!q.opts)}
+function check(){L[cur].ex[n].qs.forEach((q,k)=>{const f=$("f"+k);let ok=false,msg;
+  if(q.radio){const c=document.querySelector(`input[name=q${k}]:checked`);ok=!!c&&q.opts[+c.value]===q.val;msg=!c?"Scegli un'espressione.":ok?"Corretto.":q.hint}
+  else if(q.opts){ok=$("q"+k).value===q.val;msg=ok?"Corretto.":q.hint}
+  else{const s=$("q"+k).value.trim(),v=parseNum(s);
+    if(!s||!isFinite(v))msg="Inserisci un numero (es. 0,125 oppure 1,8e-5).";
+    else{ok=Math.abs(v-q.val)<=q.tol+1e-9;const tr=q.traps.find(t=>Math.abs(v-t[0])<=(q.abs?0.03:Math.abs(t[0])*0.008));
+      msg=ok?"Corretto (valore calcolato: "+(q.abs?f2(q.val):s3(q.val))+").":tr?tr[1]:q.hint}}
+  f.innerHTML=(ok?"✓ ":"✗ ")+msg;f.className="f "+(ok?"ok":"no")})}
+L.forEach((e,i)=>{const b=document.createElement("button");b.textContent=e.name;b.onclick=()=>load(i,0);$("lv").appendChild(b)});
+$("prev").onclick=()=>load(cur,n-1);$("next").onclick=()=>load(cur,n+1);$("ex").onchange=ev=>load(cur,+ev.target.value);
+$("rnd").onclick=()=>load(cur,n+1+Math.floor(Math.random()*(L[cur].ex.length-1)));$("go").onclick=check;load(0,0);
+}
+if(typeof module!=="undefined")module.exports={L,parseNum,s3,f2};
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body>
+</html>
